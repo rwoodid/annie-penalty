@@ -274,13 +274,15 @@ function person(x,y,s,o){
  const K=o.kit,front=o.view==='front',ph=o.ph||0,cr=o.crouch||0,skin=o.skin||SKIN,hair=o.hair||HAIR;
  g.save();g.translate(x,y);if(o.lean)g.rotate(o.lean);g.scale(s*(o.sq==null?1:o.sq),s);if(o.alpha!=null)g.globalAlpha*=o.alpha;if(o.jump)g.translate(0,-o.jump);
  const hipY=-.92+cr,shY=-1.40+cr*.85,hdY=-1.585+cr*.85;
+ // rig offsets: hip sway, shoulder counter-twist and dip, shirt hem lag, head and hair follow-through
+ const HX=o.hipX||0,SX=o.shX||0,ST=o.shTilt||0,HM=o.hem||0,HL=o.hairLag||[0,0],HDX=SX*1.15+(o.headX||0);
  if(o.mini){g.fillStyle=K.shorts;g.fillRect(-.16,-.9,.32,.45);g.fillStyle=K.shirt;g.fillRect(-.2,-1.4,.4,.55);g.fillStyle=skin;g.fillRect(-.1,-1.66,.2,.24);g.fillStyle=hair;g.fillRect(-.11,-1.7,.22,.08);
   if(o.arms==='up'){g.fillStyle=skin;g.fillRect(-.3,-1.85,.08,.5);g.fillRect(.22,-1.85,.08,.5)}g.restore();return}
  // legs: either the simple defender cycle or explicit gait data o.legs=[{lift,fwd,x},..] (fwd>0 = foot ahead of her, further from the camera)
  const LEG=[];for(const i of [-1,1]){const li=i<0?0:1,G=o.legs&&o.legs[li];
   const lift=G?G.lift:o.lift?o.lift[li]:Math.max(0,Math.sin(ph+(i<0?Math.PI:0))),fwd=G?G.fwd:0,fx=G?G.x:o.fx?o.fx[li]:i*.1;LEG.push({i,lift,fwd,fx})}
  if(o.legs)LEG.sort((a,b)=>b.fwd-a.fwd);   // the foot further away is drawn first
- for(const {i,lift,fwd,fx} of LEG){const fy=-lift*.3-Math.max(0,fwd)*.15+Math.max(0,-fwd)*.04+(o.fy?o.fy[i<0?0:1]:0),hx=i*.085,hy=hipY+.05;
+ for(const {i,lift,fwd,fx} of LEG){const fy=-lift*.3-Math.max(0,fwd)*.15+Math.max(0,-fwd)*.04+(o.fy?o.fy[i<0?0:1]:0),hx=i*.085+HX,hy=hipY+.05;
   const kx=hx*.55+fx*.45+i*.025,ky=hy+(fy-.06-hy)*.5-lift*.07-Math.max(0,fwd)*.1;
   limb(hx,hy,kx,ky,.135,skin);limb(kx,ky,fx,fy-.07,.115,K.socks);
   const L=(a,b,c,w)=>limb(kx+(fx-kx)*a,ky+(fy-.07-ky)*a,kx+(fx-kx)*b,ky+(fy-.07-ky)*b,w,c,false);
@@ -290,27 +292,31 @@ function person(x,y,s,o){
   else{ell(fx,fy-.03,.085*bs,.052*bs,OL);ell(fx,fy-.035,.07*bs,.04*bs,K.boots);if(K.boots2){g.fillStyle=K.boots2;g.fillRect(fx-.05*bs,fy-.05,.1*bs,.016)}}}
  // arms ('gait': elbows bent ~90 degrees; seen from behind, an arm swinging forward is partly hidden by her body so it is drawn first)
  const AP=o.arms||'run';
- const arm=i=>{const sx=i*.205,sy2=shY+.055;let ex,ey,hx,hy;
-  if(AP==='gait'){const sw=o.armSw[i<0?0:1],b=Math.max(0,-sw),f=Math.max(0,sw);ex=i*(.27+.06*b-.02*f);ey=shY+.24-.1*b-.02*f;hx=i*(.25+.05*b-.1*f);hy=shY+.42-.15*b-.12*f}
+ const arm=i=>{const sx=i*.205+SX,sy2=shY+.055+i*ST;let ex,ey,hx,hy;
+  if(AP==='gait'){const sw=o.armSw[i<0?0:1],b=Math.max(0,-sw),f=Math.max(0,sw);ex=i*(.27+.06*b-.02*f);ey=shY+.24-.1*b-.02*f;hx=i*(.25+.05*b-.1*f);hy=shY+.42-.15*b-.12*f;
+   const wb=o.armBal||0,wu=o.armUp||0;if(wb>0){const a=(o.armTilt||0)*i;ex+=(i*.34-ex)*wb;ey+=(shY+.17-a*.15-ey)*wb;hx+=(i*.5-hx)*wb;hy+=(shY+.2-a*.35-hy)*wb}   // blends smoothly into balancing arms
+   if(wu>0){ex+=(i*.3-ex)*wu;ey+=(shY-.16-ey)*wu;hx+=(i*.35-hx)*wu;hy+=(shY-.42-hy)*wu}}
   else if(AP==='run'){const sw=Math.sin(ph+(i<0?0:Math.PI))*(o.armAmp==null?1:o.armAmp);ex=i*.275;ey=shY+.25-sw*.04;hx=i*(.255+.03*sw);hy=shY+.45-sw*.15}
   else if(AP==='wide'){ex=i*.37;ey=shY+.12;hx=i*.55;hy=shY+.06}
   else if(AP==='up'){ex=i*.3;ey=shY-.16;hx=i*.35;hy=shY-.42}
   else if(AP==='bal'){const a=(o.armTilt||0)*i;ex=i*.34;ey=shY+.17-a*.15;hx=i*.5;hy=shY+.2-a*.35}
   else {ex=i*.25;ey=shY+.27;hx=i*.25;hy=shY+.5}
-  const mx=sx+(ex-sx)*.5,my=sy2+(ey-sy2)*.5;
+  ex+=SX;hx+=SX*.8;ey+=i*ST;hy+=i*ST;const mx=sx+(ex-sx)*.5,my=sy2+(ey-sy2)*.5;
   limb(mx,my,ex,ey,.085,skin);limb(ex,ey,hx,hy,.075,skin);
   if(K.gloves){ell(hx,hy,.075,.075,OL);ell(hx,hy,.06,.06,K.gloves)}else ell(hx,hy,.045,.045,skin);
   limb(sx,sy2,mx,my,.13,K.shirt);
-  if(K.stripes&&s>30){g.strokeStyle=K.stripes;g.lineWidth=.011;g.lineCap='butt';for(let j=-1;j<=1;j++){const o2=j*.02;g.beginPath();g.moveTo(i*(.075),shY+.004+o2*.4);g.lineTo(sx+i*o2*.3,sy2-.045+o2);g.lineTo(mx+i*(.04+o2),my-.02+o2*.6);g.stroke()}}};
+  if(K.stripes&&s>30){g.strokeStyle=K.stripes;g.lineWidth=.011;g.lineCap='butt';for(let j=-1;j<=1;j++){const o2=j*.02;g.beginPath();g.moveTo(i*(.075)+SX,shY+.004+o2*.4+i*ST*.4);g.lineTo(sx+i*o2*.3,sy2-.045+o2);g.lineTo(mx+i*(.04+o2),my-.02+o2*.6);g.stroke()}}};
  const pre=i=>AP==='gait'&&!front&&o.armSw[i<0?0:1]>.25;
  for(const i of [-1,1])if(pre(i))arm(i);
- // shorts
+ // shorts (they go with the hips)
+ g.save();g.translate(HX,0);
  const wy=hipY-.07,sy=hipY+.21;
  shape([[-.178,wy],[.178,wy],[.215,sy],[.025,sy-.015],[0,sy-.07],[-.025,sy-.015],[-.215,sy]],K.shorts);
  if(K.trim){limb(-.185,wy+.03,-.212,sy-.01,.022,K.trim,false);limb(.185,wy+.03,.212,sy-.01,.022,K.trim,false)}
  if(front&&s>40)mtext(o.num||'',-.11,sy-.08,.1,K.snum||'#d3141c');
+ g.restore();
  // shirt with pinstripes
- const torso=[[-.205,shY],[.205,shY],[.215,shY+.12],[.18,hipY-.01],[-.18,hipY-.01],[-.215,shY+.12]];
+ const hb=HX+HM,torso=[[-.205+SX,shY-ST],[.205+SX,shY+ST],[.215+SX*.8,shY+.12+ST*.6],[.18+hb+HM*.4,hipY-.01-HM*.15],[0+hb,hipY+.005],[-.18+hb+HM*.4,hipY-.01+HM*.15],[-.215+SX*.8,shY+.12-ST*.6]];
  if(o.bib){shape(torso,'#555')}
  shape(torso,K.shirt);
  g.save();g.beginPath();torso.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.clip();
@@ -320,22 +326,25 @@ function person(x,y,s,o){
   if(K.sponsor&&s>40){mtext('PRO:DIRECT',0,shY+.2,.06,'#fff');}
   if(K.badge&&s>35){shape([[.07,shY+.07],[.14,shY+.07],[.14,shY+.12],[.105,shY+.15],[.07,shY+.12]],'#fff',false);ell(.105,shY+.105,.022,.022,'#d3141c')}
   else if(s>40)mtext(o.num||'',.1,shY+.12,.08,K.num)}
- else if(s>28){if(o.name)mtext(o.name,0,shY+.1,.058,K.num);mtext(o.num||'',0,shY+.25,.2,K.num,'900')}
+ else if(s>28){if(o.name)mtext(o.name,SX*.9,shY+.1,.058,K.num);mtext(o.num||'',(SX+HX)*.5,shY+.25,.2,K.num,'900')}
  for(const i of [-1,1])if(!pre(i))arm(i);
- // neck, collar, head
+ // neck, collar, head (head follows the shoulders, hair trails behind the head)
+ g.save();g.translate(HDX,0);
  g.fillStyle=skin;g.fillRect(-.046,shY-.1,.092,.12);
  if(front){shape([[-.075,shY-.005],[.075,shY-.005],[0,shY+.07]],K.collar||shade(K.shirt,-.3),false)}else limb(-.07,shY+.008,.07,shY+.008,.036,K.collar||shade(K.shirt,-.3),false);
  ell(-.11,hdY+.015,.028,.038,skin);ell(.11,hdY+.015,.028,.038,skin);
  const style=o.hairStyle||'bun';
  if(front){ell(0,hdY,.122,.124,OL);ell(0,hdY+.008,.106,.112,skin);
   g.beginPath();g.ellipse(0,hdY-.005,.118,.118,0,Math.PI*1.02,Math.PI*1.98);g.lineTo(.09,hdY-.04);g.quadraticCurveTo(.02,hdY-.075,-.07,hdY-.035);g.closePath();g.fillStyle=hair;g.fill();
-  if(style==='pony'){ell(-.12,hdY+.06,.03,.09,hair);ell(.12,hdY+.06,.03,.09,hair)}
+  if(style==='pony'){ell(-.12+HL[0]*.5,hdY+.06,.03,.09,hair);ell(.12+HL[0]*.5,hdY+.06,.03,.09,hair)}
   if(s>30){g.fillStyle='#2a1a14';g.fillRect(-.055,hdY+.0,.026,.03);g.fillRect(.029,hdY+.0,.026,.03);g.fillStyle=shade(hair,-.3);g.fillRect(-.062,hdY-.025,.04,.01);g.fillRect(.022,hdY-.025,.04,.01);
    g.strokeStyle='#8a2a2a';g.lineWidth=.014;g.beginPath();if(o.sad)g.arc(0,hdY+.085,.03,Math.PI*1.15,Math.PI*1.85);else g.arc(0,hdY+.04,.035,.25,Math.PI-.25);g.stroke();
    g.fillStyle='rgba(255,120,120,.25)';g.fillRect(-.085,hdY+.04,.03,.02);g.fillRect(.055,hdY+.04,.03,.02)}}
  else{ell(0,hdY,.124,.124,OL);ell(0,hdY,.11,.11,hair);if(s>30){g.strokeStyle=o.hair2||shade(hair,-.25);g.lineWidth=.012;for(const a of [-.07,-.03,.01,.05,.08]){g.beginPath();g.moveTo(a,hdY+.1);g.quadraticCurveTo(a*.6,hdY,0,hdY-.095);g.stroke()}}
-  if(style==='pony'){limb(0,hdY-.02,.01,hdY+.2,.07,hair)}}
- if(style==='bun'){ell(0,hdY-.13,.078,.07,OL);ell(0,hdY-.13,.064,.057,hair);g.strokeStyle=o.hair2||shade(hair,-.25);g.lineWidth=.012;g.beginPath();g.arc(0,hdY-.13,.032,.3,4.6);g.stroke();ell(0,hdY-.078,.045,.016,'#6a1a22')}
+  if(style==='pony'){limb(0,hdY-.02,.01+HL[0]*1.6,hdY+.2+HL[1],.07,hair)}}
+ if(style==='bun'){const bx=HL[0],by=hdY-.13+HL[1];ell(bx,by,.078,.07,OL);ell(bx,by,.064,.057,hair);g.strokeStyle=o.hair2||shade(hair,-.25);g.lineWidth=.012;g.beginPath();g.arc(bx,by,.032,.3+HL[0]*4,4.6+HL[0]*4);g.stroke();ell(bx*.4,hdY-.078+HL[1]*.3,.045,.016,'#6a1a22');
+  if(s>30){g.strokeStyle=hair;g.lineWidth=.01;g.beginPath();g.moveTo(bx-.05,by+.03);g.quadraticCurveTo(bx-.09-HL[0]*.6,by+.09,bx-.075-HL[0],by+.13+HL[1]*.5);g.stroke()}}   // a loose wisp that swings
+ g.restore();
  g.restore()}
 function shadow(x,y,rx,a=.28){g.fillStyle='rgba(0,0,0,'+a+')';g.beginPath();g.ellipse(x,y,rx,rx*.32,0,0,7);g.fill()}
 function drawBall(x,y,R,rot,gold){if(R<.6){g.fillStyle=gold?'#ffd700':'#fff';g.fillRect(x-.6,y-.6,1.2,1.2);return}
@@ -373,7 +382,7 @@ const MAXL=5,INV=.9;
 function win(){const t=Math.min(level-1,6);return mode.skill>0?{late:.1,pf:[.17,.4-.015*t],good:.7-.035*t}:{late:.1,pf:[.18,.33-.015*t],good:.52-.035*t}}  // the window narrows as you go up the levels
 // ---------- game state ----------
 let st='title',gt=0,fr=0,lastReal=0,dt=0,tsSlow=0;
-let dist=0,speed=9,lane=1,px=LX[1],tilt=0,runPh=0,touchN=0,lives=3,score=0,balls=0,beaten=0,skillsN=0,nutmegs=0,streak=0,bestStreak=0,sinceHit=0,level=1,envI=0,
+let pxv=0,dist=0,speed=9,lane=1,px=LX[1],tilt=0,runPh=0,touchN=0,lives=3,score=0,balls=0,beaten=0,skillsN=0,nutmegs=0,streak=0,bestStreak=0,sinceHit=0,level=1,envI=0,
  meter=0,tokens=[],skill=null,btnI=0,ents=[],parts=[],calls=[],pops=[],inv=0,slowT=0,shake=0,flash=0,nextRow=0,mileNext=10000,runBeat={},cool=0,modeBeat=0,superChain=0,
  dieT=0,runAch=[],newBest=false,elapsed=0,envFade=0,badges=0,achT=0,readySaid=false,trailH=[],overT=0,titleEnvT=0,laneAnim=null,cue=null,perfects=0;
 const mode={skill:0,sup:0};
@@ -383,7 +392,7 @@ function clamp(v,a,b){return v<a?a:v>b?b:v}
 function ease(t){t=clamp(t,0,1);return t*t*(3-2*t)}
 function rnd(a,b){return a+Math.random()*(b-a)}
 function rl(){return Math.random()*4|0}
-function resetRun(){dist=0;speed=15;lane=1;px=LX[1];camX=px*.45;tilt=0;runPh=0;touchN=0;lives=3;score=0;balls=0;beaten=0;skillsN=0;nutmegs=0;streak=0;bestStreak=0;sinceHit=0;level=1;envI=0;
+function resetRun(){pxv=0;dist=0;speed=15;lane=1;px=LX[1];camX=px*.45;tilt=0;runPh=0;touchN=0;lives=3;score=0;balls=0;beaten=0;skillsN=0;nutmegs=0;streak=0;bestStreak=0;sinceHit=0;level=1;envI=0;
  meter=0;tokens=[];skill=null;btnI=0;ents=[];parts=[];calls=[];pops=[];inv=0;slowT=0;shake=0;flash=0;nextRow=32;mileNext=10000;runBeat={};cool=0;modeBeat=0;superChain=0;dieT=0;runAch=[];newBest=false;
  elapsed=0;envFade=0;badges=0;readySaid=false;trailH=[];mode.skill=0;mode.sup=0;laneAnim=null;cue=null;perfects=0}
 function startGame(){au();resetRun();st='play';lastReal=performance.now();setMusic('game');crowd(.035);S.whistle();
@@ -523,10 +532,10 @@ function update(dt){
   if(score>=mileNext&&st==='play'){call('GOAL!',mileNext.toLocaleString('en-GB')+' POINTS','#fff',true);S.goal();cheer(1.6);confetti(70);mileNext+=10000}
  }else{dist+=9*dt;speed=9;if(st==='title'){titleEnvT+=dt;if(titleEnvT>7){titleEnvT=0;envI=(envI+1)%5;envFade=.8}}}
  // running cycle and the ball: a touch every 3 strides, so the feet alternate
- const pr=phRate();runPh+=dt*pr;const tn=Math.floor(runPh/(3*Math.PI));if(tn!==touchN){touchN=tn;if(st==='play'&&!skill)S.touch()}
+ const pr=phRate()*(1+.035*Math.sin(gt*1.7)+.02*Math.sin(gt*4.3+1));runPh+=dt*pr;const tn=Math.floor(runPh/(3*Math.PI));if(tn!==touchN){touchN=tn;if(st==='play'&&!skill)S.touch()}
  {const u=runPh/(3*Math.PI)-tn,rel=.6*4*(1-2*u)*pr/(3*Math.PI)*K;ballRot+=dt*(speed+(skill?0:rel))/(.11*K)}
  if(laneAnim){laneAnim.t+=dt;if(laneAnim.t>.32)laneAnim=null}
- px+=(LX[lane]-px)*Math.min(1,dt*15);tilt=clamp((LX[lane]-px)*.1,-.22,.22);camX+=(px*.45-camX)*Math.min(1,dt*8);
+ {const w=20,z=.92;[px,pxv]=stepSpring(px,pxv,LX[lane],w,z,dt);tilt+=(clamp(pxv*.03,-.24,.24)-tilt)*Math.min(1,dt*14)}camX+=(px*.45-camX)*Math.min(1,dt*8);
  if(skill){skill.t+=dt;if(skill.laneTo!=null&&!skill.moved&&skill.t/skill.D>=.42){skill.moved=true;if(lane===skill.lane0){lane=skill.laneTo;S.swish(skill.ps)}}if(skill.t>=skill.D)skill=null}
  shake=Math.max(0,shake-dt*30);flash=Math.max(0,flash-dt*1.5);envFade=Math.max(0,envFade-dt*1.2);fans.cheer=Math.max(0,fans.cheer-dt*.8);
  if(st==='play'&&!window.__noSpawn){while(nextRow<dist+RMAX-4){const gp=rowGap();spawnRow(nextRow,gp);nextRow+=gp}}
@@ -588,6 +597,9 @@ function drawCue(o,p,s){if(!cue||cue.o!==o||mode.sup>0)return;const Wn=win(),t=c
 function defLegs(ph,amp){return[0,1].map(li=>{const q=((ph+li*Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);let lift=0,fwd;
  if(q<Math.PI)fwd=-(.26-.52*q/Math.PI);else{const u=(q-Math.PI)/Math.PI;lift=Math.sin(Math.pow(u,.7)*Math.PI)*.8;fwd=-(-.26+.52*ease(u))}
  return{lift:lift*amp,fwd:fwd*amp,x:(li?1:-1)*.1}})}
+function smoothDef(o,op){const S=o.sm||(o.sm={}),d=Math.min(.05,Math.max(0,dt)),f=(k,t,w,z)=>{let x=S[k],v=S[k+'v']||0;if(x==null||!isFinite(x)||!isFinite(v)){S[k]=t;S[k+'v']=0;return t}[x,v]=stepSpring(x,v,t,w,z,d);S[k]=x;S[k+'v']=v;return x};
+ op.lean=f('l',op.lean||0,16,.62);op.crouch=f('c',op.crouch||0,18,.75);
+ if(!op.legs){const L=op.lift||[0,0],F=op.fx||[-.1,.1];op.lift=[f('l0',L[0],22,.8),f('l1',L[1],22,.8)];op.fx=[f('f0',F[0],20,.7),f('f1',F[1],20,.7)]}else{for(const k of ['l0','l1','f0','f1'])delete S[k]}}
 function drawDef(o,p,s,r){const kp=o.t==='keeper',moving=(o.vzNow||0)>0||(o.jph!=null&&o.jph<99),jk=o.jph!=null&&o.jph<99;
  const ph=gt*(kp?14:12)+o.seed*6;
  const op={view:'front',kit:o.kit,hair:o.hair,hairStyle:o.hairStyle,num:o.num,skin:SKINS[(o.seed*5)|0],ph,arms:kp?'wide':moving?'run':'bal',armTilt:Math.sin(gt*4+o.seed*7)*.3,crouch:kp?.14:.06};
@@ -607,6 +619,8 @@ function drawDef(o,p,s,r){const kp=o.t==='keeper',moving=(o.vzNow||0)>0||(o.jph!
    case'turn':{const cc=Math.cos(Math.min(1,t*3)*Math.PI);op.sq=Math.max(.3,Math.abs(cc));if(cc<0){op.view='back';op.legs=defLegs(gt*12,1);op.arms='run'}else op.lift=[0,0];op.lean=-sd*.15;break}
    default:op.lean=Math.sin(t*8)*.15;op.crouch=.08;op.lift=[0,0];op.sad=1}}}
  else if(o.beaten){op.lean=Math.sin(o.rt*8)*.15;op.lift=[0,0];op.sad=1;delete op.legs}
+ if(op.legs){op.hipX=.025*Math.sin(ph);op.shX=-.017*Math.sin(ph-.35);op.hairLag=[.03*Math.sin(ph-1.1),.02*Math.abs(Math.cos(ph-.6))]}
+ smoothDef(o,op);
  shadow(p.x,p.y,s*(kp?.4:.3));
  drawCue(o,p,s);
  if(o.kit===ELITE&&!o.beaten&&!o.hit&&Math.abs(o.x-LX[lane])<.3&&r<o.trackAt){g.strokeStyle='rgba(255,60,60,'+(.5+.4*Math.sin(gt*20))+')';g.lineWidth=1.5;g.beginPath();g.ellipse(p.x,p.y,s*.5,s*.17,0,0,7);g.stroke()}
@@ -641,20 +655,31 @@ function drawPick(o,r){const bob=Math.sin(gt*4+o.seed*6)*.08,p=proj(o.x,.75+bob,
 // ---------- Sky herself: a real running gait, close control of the ball, and the skill moves ----------
 let skillTrail=[],dieSide=1,ballRot=0,ballPrev=null;
 // one leg's cycle: phase 0..pi planted and sweeping back, pi..2pi swinging through with the knee lifting
-function gaitLeg(q){q=((q%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(q<Math.PI)return{lift:0,fwd:.26-.52*q/Math.PI};const u=(q-Math.PI)/Math.PI;return{lift:Math.sin(Math.pow(u,.7)*Math.PI)*1.3,fwd:-.26+.52*ease(u)}}
+function gaitLeg(q){q=((q%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(q<Math.PI)return{lift:0,fwd:.26-.52*q/Math.PI};const u=(q-Math.PI)/Math.PI;return{lift:Math.sin(Math.PI*u)*(1+.3*Math.cos(Math.PI*u))*1.13,fwd:-.26+.52*ease(u)}}   // heel kicks up early, lowers gently: no infinite slopes
 function bump(u,a,b,c,d){return u<a?0:u<b?ease((u-a)/(b-a)):u<c?1:u<d?1-ease((u-c)/(d-c)):0}
-function skyPose(){const ph=runPh,L0=gaitLeg(ph+Math.PI),L1=gaitLeg(ph);   // left leg half a cycle from the right
- const legs=[{lift:L0.lift,fwd:L0.fwd,x:-.1},{lift:L1.lift,fwd:L1.fwd,x:.1}];
- const o={view:'back',kit:SKY_KIT,hair:HAIR,hair2:HAIR2,hairStyle:'bun',num:'27',name:'BEDWELL',ph,legs,arms:'gait',armSw:[L1.fwd/.26,L0.fwd/.26],
-  lean:tilt+Math.sin(ph)*.03,crouch:.035,jump:.035*Math.abs(Math.sin(ph)),dx:0};
+// spring helpers: everything Sky does is eased through damped springs, so nothing ever snaps
+const SKS={};let skyDt=1/60;
+// a damped spring, sub-stepped so it stays stable on slow devices with long frames
+function stepSpring(x,v,t,w,z,dt){const n=Math.max(1,Math.ceil(w*dt/.3)),h=dt/n;for(let i=0;i<n;i++){v+=(w*w*(t-x)-2*z*w*v)*h;x+=v*h}return[x,v]}
+function spr(k,t,w,z){const dt=Math.min(.05,skyDt);let x=SKS[k],v=SKS[k+'_v']||0;if(x==null||!isFinite(x)||!isFinite(v)||!isFinite(t)){SKS[k]=t;SKS[k+'_v']=0;return t}
+ [x,v]=stepSpring(x,v,t,w,z,dt);SKS[k]=x;SKS[k+'_v']=v;return x}
+function hsh1(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+function strideVar(ph,seed){const n=Math.floor(ph/Math.PI),f=ph/Math.PI-n,a=hsh1(n+seed),b=hsh1(n+1+seed);return a+(b-a)*ease(f)}   // smooth stride-to-stride variation
+function gaitPose(){const ph=runPh,amp=.88+.24*strideVar(ph,0),wid=.02*(strideVar(ph,50)-.5);
+ const L0=gaitLeg(ph+Math.PI),L1=gaitLeg(ph),A0=gaitLeg(ph+Math.PI-.38),A1=gaitLeg(ph-.38);   // arms lag the legs a touch
+ const legs=[{lift:L0.lift*amp,fwd:L0.fwd*amp,x:-.1-wid},{lift:L1.lift*amp,fwd:L1.fwd*amp,x:.1+wid}];
+ const sway=Math.sin(ph);
+ const o={view:'back',kit:SKY_KIT,hair:HAIR,hair2:HAIR2,hairStyle:'bun',num:'27',name:'BEDWELL',ph,legs,arms:'gait',armSw:[A1.fwd/.26*(.85+.25*amp-.1),A0.fwd/.26*(.85+.25*amp-.1)],
+  lean:tilt+Math.sin(ph-.25)*.028,crouch:.035+.012*Math.cos(2*ph),jump:.035*amp*Math.abs(Math.sin(ph-.2)),dx:0,
+  hipX:.03*sway,shX:-.02*Math.sin(ph-.35),shTilt:.014*Math.sin(ph-.35)};   // weight onto the stance leg, shoulders twist against the hips
  // the dribble: a touch every three strides, alternating feet; the ball rolls out, slows, and she catches it up
  const n=Math.floor(ph/(3*Math.PI)),u=ph/(3*Math.PI)-n,foot=n%2?0:1,bxT=foot?.34:.24,bxP=foot?.24:.34;   // kept just outside her right leg so you can see it
  o.ball={x:bxP+(bxT-bxP)*ease(u/.35),z:.2+.42*4*u*(1-u)*(1-.2*u),h:u<.12?.05*Math.sin(u/.12*Math.PI):0};
- if(u<.1||u>.93){const k=u<.1?1-u/.1:(u-.93)/.07;legs[foot].x+=(o.ball.x-legs[foot].x)*.6*k;legs[foot].lift=Math.max(legs[foot].lift,.15*k)}
+ if(u<.12||u>.9){const f=u<.12?foot:1-foot,k=ease(u<.12?1-u/.12:(u-.9)/.1);legs[f].x+=(o.ball.x-.04-legs[f].x)*.6*k;legs[f].lift=Math.max(legs[f].lift,.15*k)}   // the foot that will play the ball reaches for it
  if(laneAnim){const a=laneAnim.t/.32,d=laneAnim.d,b=Math.sin(Math.PI*clamp(a,0,1));         // shimmy: ball shifted across with the outside or inside of the boot
-  o.ball.x+=d*.22*b;o.lean+=d*.14*b-(a<.3?d*.08*Math.sin(a/.3*Math.PI):0);const f=laneAnim.outside?(d>0?1:0):(d>0?0:1);legs[f].x=o.ball.x-d*.06*(laneAnim.outside?1:-1);legs[f].lift=Math.max(legs[f].lift,.25*b);legs[f].fwd=.1}
- if(st==='dying'||st==='over'){const v=Math.min(1,dieT/.45);delete o.legs;o.armSw=null;o.crouch=.52*v;o.lean=.35*v*dieSide;o.arms='wide';o.lift=[.25*v,.7*v];o.jump=0;o.ph=0;o.ball={x:.35*dieSide,z:.4+Math.min(dieT,1.5)*3,h:0};return o}
- if(!skill)return o;
+  o.ball.x+=d*.22*b;o.lean+=d*.14*b-(a<.3?d*.08*Math.sin(a/.3*Math.PI):0);const f=laneAnim.outside?(d>0?1:0):(d>0?0:1);legs[f].x+=(o.ball.x-d*.06*(laneAnim.outside?1:-1)-legs[f].x)*b;legs[f].lift=Math.max(legs[f].lift,.25*b);legs[f].fwd+=(.1-legs[f].fwd)*b;o.hipX+=d*.03*b;o.shX-=d*.02*b}
+ return o}
+function skillPose(o){const legs=o.legs;
  const k=SK[skill.id],U=clamp(skill.t/skill.D,0,1),pm=k.pm,ps=skill.ps,sw=Math.sin(U*Math.PI);o.trail=k.col;
  const go=skill.laneTo!=null?0:1;           // drag / Cruyff that change lane let the lane move do the work
  const side=ps*.58*go*bump(U,pm-.28,pm-.05,pm+.12,1);       // she is wide of the defender at the pass moment
@@ -679,7 +704,40 @@ function skyPose(){const ph=runPh,L0=gaitLeg(ph+Math.PI),L1=gaitLeg(ph);   // le
   case'flick':{const a=clamp((U-.05)/.85,0,1),j=clamp((U-.25)/.6,0,1);o.ball={x:.1,z:.3+1.6*Math.sin(a*Math.PI*.5)-.6*Math.max(0,a-.7),h:1.7*Math.sin(a*Math.PI)};o.jump=.55*Math.sin(j*Math.PI);o.dx=0;o.lean=tilt;
    if(U<.25){legs[1].lift=1*Math.sin(U/.25*Math.PI);legs[1].fwd=.2;o.crouch=.08}else{legs[0].lift=.5*Math.sin(j*Math.PI);legs[1].lift=.7*Math.sin(j*Math.PI);legs[0].fwd=.1;legs[1].fwd=-.15;o.arms='up'}break}}
  return o}
-function drawSky(){const o=skyPose(),p=proj(px+o.dx*K,0,0);if(!p)return;const s=p.k*K;
+function diePose(o){const v=Math.min(1,dieT/.45);delete o.legs;o.armSw=null;o.crouch=.52*v;o.lean=.35*v*dieSide;o.arms='wide';o.lift=[.25*v,.7*v];o.jump=0;o.ph=0;o.ball={x:.35*dieSide,z:.4+Math.min(dieT,1.5)*3,h:0};return o}
+
+function clonePose(o){const c=Object.assign({},o);c.ball=Object.assign({},o.ball);if(o.legs)c.legs=o.legs.map(l=>Object.assign({},l));if(o.armSw)c.armSw=o.armSw.slice();return c}
+function normPose(o){if(!o.legs){const L=o.lift||[0,0],F=o.fx||[-.1,.1];o.legs=[0,1].map(i=>({lift:L[i],fwd:0,x:F[i]}));delete o.lift;delete o.fx}
+ if(!o.armSw)o.armSw=[0,0];if(o.sq==null)o.sq=1;return o}
+const PK=['dx','lean','crouch','jump','sq','hipX','shX','shTilt','armBal','armUp'];
+function lerpPose(a,b,t){const o=clonePose(b);for(const k of PK)o[k]=(a[k]||0)+((b[k]||0)-(a[k]||0))*t;if(a.sq==null||b.sq==null)o.sq=b.sq;
+ for(const k of ['x','z','h'])o.ball[k]=a.ball[k]+(b.ball[k]-a.ball[k])*t;
+ for(let i=0;i<2;i++)for(const k of ['lift','fwd','x'])o.legs[i][k]=a.legs[i][k]+(b.legs[i][k]-a.legs[i][k])*t;
+ for(let i=0;i<2;i++)o.armSw[i]=a.armSw[i]+(b.armSw[i]-a.armSw[i])*t;
+ if(t<.5){o.arms=a.arms;o.armTilt=a.armTilt;o.view=a.view}return o}
+let skyXF=null,skyKey='',skyOut=null;
+function skyPose(){
+ const base=normPose(gaitPose());let o=clonePose(base);
+ if(st==='dying'||st==='over')o=normPose(diePose(o));
+ else if(skill)o=normPose(skillPose(o));
+ // arm modes become blend weights so arms flow between running and balancing
+ const tb=(o.arms==='bal'||o.arms==='wide')?1:0,tu=o.arms==='up'?1:0;o.armBal=clamp(spr('armBal',tb,13,.8),0,1.1);o.armUp=clamp(spr('armUp',tu,13,.8),0,1.1);o.arms='gait';
+ // any change of action (a skill starting or ending, going down) cross-fades from the last drawn pose instead of snapping
+ const key=(st==='dying'||st==='over')?'die':skill?'sk'+skill.id+(skill.D).toFixed(4):'run';
+ if(key!==skyKey&&skyOut){skyXF={from:clonePose(skyOut),t:0,len:key==='run'?.2:.13}}skyKey=key;
+ if(skyXF){skyXF.t+=skyDt;const u=ease(skyXF.t/skyXF.len);if(u>=1)skyXF=null;else o=lerpPose(skyXF.from,o,u)}
+ // whatever a move adds on top of the running stride is eased in and out, so the stride stays crisp but nothing snaps
+ for(let i=0;i<2;i++){for(const k of ['lift','fwd','x'])o.legs[i][k]=base.legs[i][k]+spr('r'+i+k,o.legs[i][k]-base.legs[i][k],26,.85);o.armSw[i]=base.armSw[i]+spr('ra'+i,o.armSw[i]-base.armSw[i],20,.85)}
+ o.ball.h=spr('bh',o.ball.h,30,.8);
+ // follow-through: body offsets and the ball settle through springs with a little overshoot
+ o.dx=spr('dx',o.dx,17,.75);o.lean=spr('lean',o.lean,15,.6);o.crouch=spr('cr',o.crouch,18,.8);
+ o.ball.x=spr('bx',o.ball.x,30,.85);o.ball.z=spr('bz',o.ball.z,34,.9);
+ // hair and shirt hem trail behind the body
+ const headX=px/K+o.dx+o.lean*1.5+o.shX,hx=spr('hairX',headX,9,.38),hy=spr('hairY',o.jump,11,.32);
+ o.hairLag=[clamp((hx-headX)*1.3,-.08,.08),clamp((o.jump-hy)*1.6,-.05,.06)];
+ o.hem=clamp((spr('hem',o.hipX+o.dx,13,.35)-(o.hipX+o.dx))*1.6,-.05,.05);
+ skyOut=clonePose(o);return o}
+function drawSky(){skyDt=st==='pause'?0:(window.__FIXED?1/60:Math.max(0,dt));const o=skyPose(),p=proj(px+o.dx*K,0,0);if(!p)return;const s=p.k*K;
  if(mode.skill>0||mode.sup>0){g.save();g.globalCompositeOperation='lighter';const col=mode.sup>0?'255,80,255':'255,210,40',rg=g.createRadialGradient(p.x,p.y-s*.8,s*.1,p.x,p.y-s*.8,s*1.1);
   rg.addColorStop(0,'rgba('+col+','+(.35+.15*Math.sin(gt*12))+')');rg.addColorStop(1,'rgba('+col+',0)');g.fillStyle=rg;g.fillRect(p.x-s*1.2,p.y-s*2,s*2.4,s*2.4);g.restore();
   for(const t of trailH){const k=1-t.t/.35;g.fillStyle=mode.sup>0?'hsla('+((gt*400+t.t*900)%360)+',100%,60%,'+(k*.5)+')':'rgba(255,215,0,'+(k*.4)+')';g.beginPath();g.ellipse(t.x,t.y+t.t*260,s*.22*k,s*.5*k,0,0,7);g.fill()}
