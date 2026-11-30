@@ -104,7 +104,7 @@ function kitSheet(id){if(id==='home')return IMG.sky;if(kitCv[id])return kitCv[id
 function skyImg(){return kitSheet(kitSave.kit)}
 function equipKit(id){const k=KITS.find(q=>q.id===id);if(!k)return;if(!kitOpen(k)){S.whiff();call('LOCKED',k.how,'#ff6b6b');return}kitSave.kit=id;kitPersist();kitSheet(id);S.select()}
 function checkKits(live){for(const k of KITS){if(kitSave.seen.includes(k.id)||!kitOpen(k))continue;kitSave.seen.push(k.id);kitSave.fresh.push(k.id);kitPersist();
-  if(live){call('NEW KIT UNLOCKED!',k.n+' \u00b7 PICK IT IN THE KIT ROOM','#7fe0ff',true);S.trophy()}}}
+  if(live){call('NEW KIT UNLOCKED!',k.n+' \u00b7 PICK IT IN THE KIT ROOM','#7fe0ff',true,3);S.trophy()}}}
 // ---------- retro sound (same engine as Annie's and Taylor's games, plus a crowd) ----------
 let ac=null,master=null,musG=null,crowdG=null,NB=null,pulseW=null;
 function mf(m){return 440*Math.pow(2,(m-69)/12)}
@@ -598,7 +598,7 @@ function ease(t){t=clamp(t,0,1);return t*t*(3-2*t)}
 function rnd(a,b){return a+Math.random()*(b-a)}
 function rl(){return Math.random()*4|0}
 function resetRun(){pxv=0;dist=0;speed=15;lane=1;px=LX[1];camX=px*.45;tilt=0;runPh=0;touchN=0;lives=3;score=0;balls=0;beaten=0;skillsN=0;nutmegs=0;streak=0;bestStreak=0;sinceHit=0;level=1;envI=0;
- meter=0;tokens=[];skill=null;btnI=0;ents=[];parts=[];calls=[];pops=[];inv=0;slowT=0;shake=0;flash=0;nextRow=32;mileNext=10000;runBeat={};cool=0;modeBeat=0;superChain=0;dieT=0;runAch=[];newBest=false;
+ meter=0;tokens=[];skill=null;btnI=0;ents=[];parts=[];calls=[];bigCall=null;smallCall=null;callQ=[];pops=[];inv=0;slowT=0;shake=0;flash=0;nextRow=32;mileNext=10000;runBeat={};cool=0;modeBeat=0;superChain=0;dieT=0;runAch=[];newBest=false;
  elapsed=0;envFade=0;badges=0;readySaid=false;trailH=[];mode.skill=0;mode.sup=0;laneAnim=null;cue=null;perfects=0;
  combo=0;comboT=0;comboLast=null;comboSeq=[];bestCombo=0;comboName=null;namedN=0;lastSkill=null;oneTwos=0;mate=null;mateNext=0;persTold={}}
 function startGame(){au();resetRun();st='play';lastReal=performance.now();setMusic('game');crowd(.035);S.whistle();
@@ -664,7 +664,7 @@ function comboStep(id){   // returns the bonus for this beat (already includes m
  combo=combo>0&&comboT<COMBO_GAP?combo+1:1;comboT=0;comboLast=id;comboSeq.push(id);if(comboSeq.length>6)comboSeq.shift();bestCombo=Math.max(bestCombo,combo);
  let b=comboBonus(combo)*mult();
  for(const c of COMBOS){const n=c.seq.length;if(comboSeq.length>=n&&c.seq.every((s,i)=>comboSeq[comboSeq.length-n+i]===s)){b+=c.pts*mult();comboSeq=[];comboName={n:c.n,col:c.col,t:0};namedN++;
-   save.combos=save.combos||{};save.combos[c.n]=(save.combos[c.n]||0)+1;persist();S.goal();cheer(1.3);confetti(30);call(c.n+'!','NAMED COMBO +'+fmt(c.pts*mult()),c.col,true);break}}
+   save.combos=save.combos||{};save.combos[c.n]=(save.combos[c.n]||0)+1;persist();S.goal();cheer(1.3);confetti(30);call(c.n+'!','NAMED COMBO +'+fmt(c.pts*mult()),c.col,true,3);break}}
  return b}
 function comboBreak(){if(combo>=3&&st==='play')call('COMBO x'+combo+' ENDED',null,'#999');combo=0;comboLast=null;comboSeq=[]}
 // ---------- defender personalities (not ELITE): presser from level 2, blocker from 3, reader from 4 ----------
@@ -679,7 +679,7 @@ function assignPersonalities(row){if(level<2||mode.sup>0)return;
  const cands=row.filter(o=>o.t==='def'&&!o.wall&&!o.jockey&&o.x0==null&&o.kit!==ELITE);if(!cands.length)return;
  const ch=[['presser',level>=2?.22:0],['blocker',level>=3?.14:0],['reader',level>=4?.14:0]];let r=Math.random();
  for(const [p,c] of ch){if(r<c){const o=cands[Math.random()*cands.length|0];if(p==='blocker'&&row.filter(q=>q.person).length>2)return;givePersonality(o,p);
-   save.pers=save.pers||{};if((save.pers[p]||0)<2&&!persTold[p]){persTold[p]=1;save.pers[p]=(save.pers[p]||0)+1;persist();call('NEW RIVAL: '+PERS[p].n,PERS[p].tip,PERS[p].col,true)}return}r-=c}}
+   save.pers=save.pers||{};if((save.pers[p]||0)<2&&!persTold[p]){persTold[p]=1;save.pers[p]=(save.pers[p]||0)+1;persist();call('NEW RIVAL: '+PERS[p].n,PERS[p].tip,PERS[p].col,true,3)}return}r-=c}}
 let persTold={};
 // ---------- teammate cameos: Annie or Taylor runs alongside for a one-two that skips the next row ----------
 const MATES=[{id:'annie',n:'Annie Colston',num:9,pre:'a',col:'#ffd800'},{id:'taylor',n:'Taylor Macdonald',num:8,pre:'t',col:'#7fe0ff'}];
@@ -687,14 +687,14 @@ let mate=null,mateNext=0,mateI=Math.random()*2|0;
 function maybeMate(){if(mate||st!=='play'||mode.sup>0||mode.skill>0||dist<mateNext||dist<600||Math.random()>.07)return;
  const side=lane===0?1:lane===3?-1:(Math.random()<.5?-1:1);const M=MATES[mateI%2];mateI++;
  mate={M,side,t:0,ph:'in',r:-3.2,x:LX[lane]+side*LANE,pass:null};mateNext=dist+1400;S.token();
- call(M.n+' #'+M.num+'!',isTouch?'TAP SKILL FOR A ONE-TWO':'PRESS SKILL FOR A ONE-TWO',M.col,true)}
+ call(M.n+' #'+M.num+'!',isTouch?'TAP SKILL FOR A ONE-TWO':'PRESS SKILL FOR A ONE-TWO',M.col,true,1.5)}
 function mateOneTwo(){if(!mate||mate.ph!=='with')return false;mate.ph='pass';mate.pt=0;S.swish(mate.side);
  const front=ents.filter(o=>!o.pick&&!o.done&&!o.beaten&&!o.hit&&o.A-dist>.5);if(!front.length)return true;
  const a0=Math.min(...front.map(o=>o.A));let n=0;
  for(const o of front){if(o.A>a0+4)continue;o.done=1;if(o.person){o.beaten=1;o.react='turn';o.rt=0;o.side=-mate.side;beaten++;save.beaten++;n++}else o.gone=1}
  const b=(600+250*n)*mult();score+=b;streak+=n;bestStreak=Math.max(bestStreak,streak);oneTwos++;
  const cb=comboStep('onetwo');score+=cb;
- call('ONE-TWO WITH '+(mate.M.id==='annie'?'ANNIE':'TAYLOR')+'!',(n?'SKIPPED '+n+' DEFENDER'+(n>1?'S':'')+' ':'')+'+'+fmt(b+cb),mate.M.col,true);cheer(1);return true}
+ call('ONE-TWO WITH '+(mate.M.id==='annie'?'ANNIE':'TAYLOR')+'!',(n?'SKIPPED '+n+' DEFENDER'+(n>1?'S':'')+' ':'')+'+'+fmt(b+cb),mate.M.col,true,2);cheer(1);return true}
 function updateMate(dt){if(!mate)return;const m=mate;m.t+=dt;const tx=LX[lane]+m.side*LANE;
  if(st!=='play'){mate=null;return}
  if(m.ph==='in'){m.r+=dt*6;m.x+=(tx-m.x)*Math.min(1,dt*6);if(m.r>=.25){m.r=.25;m.ph='with';m.wt=0}}
@@ -713,7 +713,23 @@ function drawMate(p,s){const m=mate,fr=m.M.pre+(Math.floor(runPh/(Math.PI*.75))%
  if(m.ph!=='out'&&s>20){txt(m.M.n.split(' ')[0].toUpperCase()+' '+m.M.num,p.x,p.y-s*1.95,Math.max(7,s*.1|0),m.M.col)}
  const b=mateBall();if(b){const bp=proj(b.x,b.h+.11*K,b.z),bs=proj(b.x,0,b.z);if(bp){const R=.11*K*bp.k;shadow(bs.x,bs.y,R*1.15,.3);drawBall(bp.x,bp.y,R,ballRot)}}}
 // ---------- callouts, popups, particles ----------
-function call(text,sub,col,big){if(!text)return;calls.push({text,sub,col:col||'#fff',big:!!big,t:0});if(calls.length>3)calls.shift()}
+// callouts never stack: one big centre slot and one small slot. A new big callout replaces the current one unless that one matters more
+// and is still fresh (< .9 s): then it waits in a short queue (or, if routine, drops to the small slot). prio: 0 small, 1 routine, 1.5 teammate intro,
+// 2 warnings, 3 milestones (level, named combo, rival tip, unlock, trophy, goal, modes), 4 tackled
+let bigCall=null,smallCall=null,callQ=[],ownCalls=null;
+function syncCalls(){if(calls!==ownCalls){bigCall=null;smallCall=null;callQ=[]}}   // something cleared calls (new run, tests): start fresh
+const CALL_HOLD=.9;
+function call(text,sub,col,big,prio){if(!text)return;syncCalls();const c={text,sub,col:col||'#fff',big:!!big,t:0,prio:prio==null?(big?1:0):prio};
+ if(!c.big){smallCall=c;calls=ownCalls=[smallCall,bigCall].filter(Boolean);return}
+ if(!bigCall||c.prio>bigCall.prio||(c.prio<=1&&bigCall.prio<=1)||bigCall.t>=CALL_HOLD&&!callQ.length)bigCall=c;
+ else if(c.prio<=1){c.big=false;smallCall=c}                       // routine news under a fresh milestone: shown small instead
+ else{callQ.push(c);callQ.sort((a,b)=>b.prio-a.prio);if(callQ.length>2)callQ.length=2}
+ calls=ownCalls=[smallCall,bigCall].filter(Boolean)}
+function tickCalls(dt){syncCalls();for(const c of [bigCall,smallCall,...callQ])if(c)c.t+=dt;
+ callQ=callQ.filter(c=>c.t<2.5);
+ if(bigCall&&(bigCall.t>1.7||(callQ.length&&bigCall.t>=CALL_HOLD))){bigCall=null;if(callQ.length){bigCall=callQ.shift();bigCall.t=0}}
+ if(smallCall&&smallCall.t>1.4)smallCall=null;
+ calls=ownCalls=[smallCall,bigCall].filter(Boolean)}
 function pop(x,y,text,col){pops.push({x,y,text,col:col||'#fff',t:0})}
 function burst(x,y,n,col,sp=120,life=.7,sz=2.5,grav=200){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=sp*(.3+Math.random()*.7);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.3,g:grav,life,max:life,col:Array.isArray(col)?col[i%col.length]:col,sz:sz*(.6+Math.random()*.8)})}}
 function confetti(n){for(let i=0;i<n;i++)parts.push({x:Math.random()*W,y:-10-Math.random()*60,vx:rnd(-30,30),vy:rnd(60,140),g:20,life:2.5,max:2.5,col:['#d3141c','#fff','#ffd800','#ff5cae','#33eeff'][i%5],sz:3,conf:1,rot:Math.random()*6})}
@@ -733,8 +749,8 @@ function pressSkill(){if(st!=='play'||cool>0)return;if(mate&&mate.ph==='with'){m
  const o=t.o;if(o.read){cool=.3;S.whiff();return}
  let id;if(o.t==='slide')id='flick';else if(tokens.length)id=tokens.shift();else{id=BTN_SK[btnI%4];btnI++}
  if(t.ttc<Wn.late){call('TOO LATE!',null,'#ff6040');S.whiff();cool=.5;return}
- if(t.ttc>Wn.good*(o.pers==='presser'?.85:1)){o.read=1;showOff(id);call('TOO EARLY!','THE DEFENDER READ IT \u2013 GET OUT OF THE WAY','#ff6040',true);cool=.45;return}
- if(!skillWorks(o,id)){o.read=1;showOff(id);const bl=o.pers==='blocker';call(bl?'BLOCKED!':'SHE READ IT!',bl?'BLOCKER: DRAG-BACK, CRUYFF OR A LATE LANE CHANGE':'READER: YOU DID '+SK[lastSkill].n.replace('!','')+' LAST TIME',PERS[o.pers].col,true);cool=.45;return}
+ if(t.ttc>Wn.good*(o.pers==='presser'?.85:1)){o.read=1;showOff(id);call('TOO EARLY!','THE DEFENDER READ IT \u2013 GET OUT OF THE WAY','#ff6040',true,2);cool=.45;return}
+ if(!skillWorks(o,id)){o.read=1;showOff(id);const bl=o.pers==='blocker';call(bl?'BLOCKED!':'SHE READ IT!',bl?'BLOCKER: DRAG-BACK, CRUYFF OR A LATE LANE CHANGE':'READER: YOU DID '+SK[lastSkill].n.replace('!','')+' LAST TIME',PERS[o.pers].col,true,2);cool=.45;return}
  const q=t.ttc>=Wn.pf[0]&&t.ttc<=Wn.pf[1]?'perfect':'good';
  const grp=ents.filter(e=>e.beatable&&!e.beaten&&!e.done&&!e.hit&&!e.read&&Math.abs((e.sliding&&e.tx!=null?e.tx:e.x+e.ox)-LX[lane])<e.hw+.5&&e.A-dist>-.3&&Math.abs((e.A-dist)/closing(e)-t.ttc)<.15);
  duel(id,grp.length?grp:[o],t.ttc,q);cool=Math.max(.25,skill.D*SK[id].pm*.85)}  // she is mid-move until she's past
@@ -765,7 +781,7 @@ function collide(o){
  hit(o)}
 function hit(o){comboBreak();o.hit=1;o.done=1;o.react='celebrate';o.rt=0;lives--;inv=INV;slowT=.7;shake=12;flash=.45;streak=0;sinceHit=0;meter=Math.max(0,meter-20);skill=null;laneAnim=null;
  const msg={cone:'OUCH! CONE!',barrier:'BLOCKED!',slide:'SLIDE TACKLE!',keeper:'KEEPER CLAIMS IT!',roll:'TRIPPED!',dummy:'HIT THE DUMMY!'}[o.t]||(o.read?'SHE READ IT!':'TACKLED!');
- call(msg,lives>0?lives+(lives===1?' LIFE':' LIVES')+' LEFT':null,'#ff4040',true);S.hit();buzz([60,40,60]);fans.cheer=0;
+ call(msg,lives>0?lives+(lives===1?' LIFE':' LIVES')+' LEFT':null,'#ff4040',true,4);S.hit();buzz([60,40,60]);fans.cheer=0;
  const p=skyScreen();if(p)burst(p.x,p.y-20,16,['#fff','#cfa','#963'],150,.6,3);
  if(lives<=0){st='dying';dieT=0;setMusic(null);mus.cur=null;crowd(.02)}}
 function collect(o){o.gone=1;const p=proj(o.x,.5,o.A-dist),m=mult();let txt='',col='#fff';
@@ -780,16 +796,16 @@ function collect(o){o.gone=1;const p=proj(o.x,.5,o.A-dist),m=mult();let txt='',c
  if(p){pop(p.x,p.y-20,txt,col);burst(p.x,p.y,14,col,120,.5,2.2,60)}}
 function dodge(o){if(o.pers==='blocker'&&o.person&&!o.read){const b=250*mult();score+=b;comboT=0;call('PAST THE BLOCKER!','LATE LANE CHANGE +'+b,PERS.blocker.col);const p=skyScreen();if(p)pop(p.x,p.y-125,'+'+b,PERS.blocker.col)}score+=5*mult();if(!mode.skill&&!mode.sup)meter=Math.min(100,meter+3)}
 function startSkillMode(){if(st!=='play'||meter<100||mode.skill>0||mode.sup>0)return;mode.skill=7;meter=0;modeBeat=0;readySaid=false;S.mode();flash=.4;cheer(1);
- call('SKILL MODE!','x2 POINTS \u00b7 WIDER TIMING \u00b7 BEAT 5 FOR SUPER','#ffd800',true)}
+ call('SKILL MODE!','x2 POINTS \u00b7 WIDER TIMING \u00b7 BEAT 5 FOR SUPER','#ffd800',true,3)}
 function startSuper(src){mode.sup=4.5;mode.skill=0;superChain=0;tsSlow=.35;S.superOn();flash=.6;cheer(1.4);
  const v=speed*1.25,far=v*4.8;ents=ents.filter(o=>o.pick||o.A-dist<9||o.A-dist>far+10);
  for(let a=dist+16;a<dist+v*3.6;a+=Math.max(10,v*.45))superWall(a);nextRow=Math.max(nextRow,dist+far+8);
- call('SUPER SKILL!',src==='boots'?'SUPER BOOTS: TAKE THEM ALL ON!':'5 IN SKILL MODE: TAKE THEM ALL ON!','#ff5cff',true)}
+ call('SUPER SKILL!',src==='boots'?'SUPER BOOTS: TAKE THEM ALL ON!':'5 IN SKILL MODE: TAKE THEM ALL ON!','#ff5cff',true,3)}
 function pauseGame(){if(st==='play'){st='pause';S.blip()}}
 function resumeGame(){if(st==='pause'){st='play';lastReal=performance.now();S.select()}}
-function toMenu(){st='title';ents=[];calls=[];pops=[];mode.skill=0;mode.sup=0;setMusic('title');crowd(.02)}
+function toMenu(){st='title';ents=[];calls=[];bigCall=null;smallCall=null;callQ=[];pops=[];mode.skill=0;mode.sup=0;setMusic('title');crowd(.02)}
 function gameOver(){st='over';overT=0;save.games++;newBest=score>save.best;if(newBest)save.best=score;save.bestDist=Math.max(save.bestDist||0,Math.round(dist));save.bestCombo=Math.max(save.bestCombo||0,bestCombo);persist();checkKits(false);if(newBest)S.hi();setMusic('title');crowd(.02)}
-function checkAch(){checkKits(true);for(const a of ACH){if(save.ach[a.id])continue;if(a.test()){save.ach[a.id]=new Date().toISOString().slice(0,10);persist();runAch.push(a.n);S.trophy();call('TROPHY: '+a.n,a.d,'#ffd800',true);confetti(40)}}}
+function checkAch(){checkKits(true);for(const a of ACH){if(save.ach[a.id])continue;if(a.test()){save.ach[a.id]=new Date().toISOString().slice(0,10);persist();runAch.push(a.n);S.trophy();call('TROPHY: '+a.n,a.d,'#ffd800',true,3);confetti(40)}}}
 // ---------- the per-frame update ----------
 function phRate(){return 7.5+speed*.32}   // stride cadence rises with speed
 function update(dt){
@@ -803,9 +819,9 @@ function update(dt){
    const L=level,base=Math.min(33,15+(L-1)*2.2+clamp((dist-lvStart(L))/600,0,1)*1.6);let tv=base;if(mode.skill>0)tv*=1.15;if(mode.sup>0)tv*=1.25;if(slowT>0)tv*=.6;
    speed+=(tv-speed)*Math.min(1,dt*2.5)}
   const dd=speed*dt;dist+=dd;if(st==='play'){score+=dd*mult();sinceHit+=dd}
-  const nl=levelFor(dist);if(nl>level&&st==='play'){level=nl;envI=(level-1)%5;envFade=1;S.level();cheer(1);call('LEVEL '+level,ENVS[envI].name+' \u00b7 '+LVTXT[Math.min(level,5)-1]+(level>5?' +':''),'#7fe0ff',true)}
+  const nl=levelFor(dist);if(nl>level&&st==='play'){level=nl;envI=(level-1)%5;envFade=1;S.level();cheer(1);call('LEVEL '+level,ENVS[envI].name+' \u00b7 '+LVTXT[Math.min(level,5)-1]+(level>5?' +':''),'#7fe0ff',true,3)}
   if(meter>=100&&!readySaid&&!mode.skill&&!mode.sup){readySaid=true;call('SKILL MODE READY!',isTouch?'TAP THE GOLD BUTTON OR SWIPE DOWN':'PRESS DOWN / SHIFT','#ffd800');S.star()}
-  if(score>=mileNext&&st==='play'){call('GOAL!',mileNext.toLocaleString('en-GB')+' POINTS','#fff',true);S.goal();cheer(1.6);confetti(70);mileNext+=10000}
+  if(score>=mileNext&&st==='play'){call('GOAL!',mileNext.toLocaleString('en-GB')+' POINTS','#fff',true,3);S.goal();cheer(1.6);confetti(70);mileNext+=10000}
  }else{dist+=9*dt;speed=9;if(st==='title'){titleEnvT+=dt;if(titleEnvT>7){titleEnvT=0;envI=(envI+1)%5;envFade=.8}}}
  // running cycle and the ball: a touch every 3 strides, so the feet alternate
  const pr=phRate()*(1+.035*Math.sin(gt*1.7)+.02*Math.sin(gt*4.3+1));runPh+=dt*pr;const tn=Math.floor(runPh/(3*Math.PI));if(tn!==touchN){touchN=tn;if(st==='play'&&!skill)S.touch()}
@@ -843,7 +859,7 @@ function update(dt){
  cue=st==='play'?oppAhead(1.5):null;
  if(st==='play'){achT+=dt;if(achT>.25){achT=0;checkAch()}}
  for(const p of parts){p.life-=dt;p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.conf)p.rot+=dt*8}parts=parts.filter(p=>p.life>0);
- for(const c of calls)c.t+=dt;calls=calls.filter(c=>c.t<(c.big?1.7:1.4));for(const p of pops){p.t+=dt;p.y-=dt*40}pops=pops.filter(p=>p.t<.9);
+ tickCalls(dt);for(const p of pops){p.t+=dt;p.y-=dt*40}pops=pops.filter(p=>p.t<.9);
  if(mode.sup>0||mode.skill>0){const p=skyScreen();if(p&&fr%2===0){trailH.push({x:p.x,y:p.y-55,t:0})}}for(const t of trailH)t.t+=dt;trailH=trailH.filter(t=>t.t<.35);
  if(st==='over')overT+=dt}
 // ---------- drawing the obstacles and pick-ups ----------
@@ -1147,8 +1163,8 @@ function hud(){
  for(let i=0;i<3;i++){const x=226+i*20,y=508,t=tokens[i];g.fillStyle=t?SK[t].col:'rgba(255,255,255,.15)';g.beginPath();for(let j=0;j<6;j++){const a=j*Math.PI/3;g.lineTo(x+Math.cos(a)*8,y+Math.sin(a)*8)}g.closePath();g.fill();if(t)txt(SK[t].L,x,y+1,9,'#111','center',false)}
  if(tokens.length)txt('NEXT ▸',246,494,7,'#fff');
  // callouts and score pops
- let cy=196;for(let i=calls.length-1;i>=0;i--){const c=calls[i],k=c.t<.15?c.t/.15:1,fade=c.t>(c.big?1.4:1.1)?1-(c.t-(c.big?1.4:1.1))/.3:1;g.globalAlpha=clamp(fade,0,1);
-  const sz=(c.big?24:16)*(.6+.4*k)*(1+.15*Math.max(0,1-c.t*5));txt(c.text,W/2,cy,Math.round(sz),c.col);if(c.sub)txt(c.sub,W/2,cy+sz*.8+2,9,'#fff');g.globalAlpha=1;cy-=c.sub?44:30}
+ for(const c of calls){const cy=c.big?196:248,k=c.t<.15?c.t/.15:1,fade=c.t>(c.big?1.4:1.1)?1-(c.t-(c.big?1.4:1.1))/.3:1;g.globalAlpha=clamp(fade,0,1);
+  const sz=(c.big?24:16)*(.6+.4*k)*(1+.15*Math.max(0,1-c.t*5));txt(c.text,W/2,cy,Math.round(sz),c.col);if(c.sub)txt(c.sub,W/2,cy+sz*.8+2,9,'#fff');g.globalAlpha=1}
  for(const p of pops){g.globalAlpha=1-p.t/.9;txt(p.text,p.x,p.y,11,p.col);g.globalAlpha=1}}
 function drawParts(){for(const p of parts){const k=p.life/p.max;g.globalAlpha=Math.min(1,k*1.5);g.fillStyle=p.col;if(p.conf){g.save();g.translate(p.x,p.y);g.rotate(p.rot);g.fillRect(-p.sz,-p.sz/2,p.sz*2,p.sz);g.restore()}else g.fillRect(p.x-p.sz/2,p.y-p.sz/2,p.sz,p.sz)}g.globalAlpha=1}
 function speedLines(){if(!(mode.skill>0||mode.sup>0||speed>22))return;const n=mode.sup>0?18:mode.skill>0?12:5;g.strokeStyle=mode.sup>0?'rgba(255,150,255,.5)':'rgba(255,255,255,.35)';g.lineWidth=1.5;
