@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://huuhvadkavsxkqtdvups.supabase.co; connect-src https://huuhvadkavsxkqtdvups.supabase.co; base-uri 'none'; form-action 'none'">
+  <title>Matchday Selector - Swindon Town Women</title>
+  <link rel="icon" href="crest.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+
+  <!-- HEADER: crest, club name, page title, season -->
+  <header class="site-header">
+    <img class="crest" src="crest.png" alt="Swindon Town crest">
+    <div class="titles">
+      <div class="club">Swindon Town Women</div>
+      <h1>Matchday Selector</h1>
+    </div>
+    <div class="season" id="season"></div>
+    <button class="lock-btn" id="lock-btn" type="button" title="Lock this page">Lock</button>
+  </header>
+
+  <!-- TABS -->
+  <nav class="tabs" role="tablist">
+    <button class="tab active" id="tab-squad" role="tab" data-tab="squad">1 &middot; Squad</button>
+    <button class="tab" id="tab-team" role="tab" data-tab="team">2 &middot; Team</button>
+    <button class="tab" id="tab-sp" role="tab" data-tab="sp">3 &middot; Set pieces</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: SQUAD -->
+    <section id="panel-squad" class="panel">
+      <div class="controls">
+        <label class="control control-fixture">
+          <span class="control-label">Fixture</span>
+          <select id="fixture-select"></select>
+        </label>
+        <div class="control">
+          <span class="control-label">Outfield kit</span>
+          <div class="kit-row" id="kit-outfield"></div>
+        </div>
+        <div class="control">
+          <span class="control-label">Goalkeeper kit</span>
+          <div class="kit-row" id="kit-gk"></div>
+        </div>
+      </div>
+      <p class="hint">Click a player to put them in the squad (the first 11 become the starting XI, then up to 7 subs: 18 in all). Use the buttons on a card to swap XI/Sub or mark them unavailable.</p>
+      <div id="squad-groups"></div>
+    </section>
+
+    <!-- TAB 2: TEAM -->
+    <section id="panel-team" class="panel" hidden>
+      <div class="formation-bar">
+        <span class="control-label">Formation</span>
+        <div id="formation-buttons" class="formation-buttons"></div>
+        <button id="autofill" class="btn btn-ghost" type="button">Auto-fill by position</button>
+        <button id="clear-slots" class="btn btn-ghost" type="button">Clear pitch</button>
+      </div>
+      <div class="team-layout">
+        <div class="pitch-wrap">
+          <div class="pitch" id="pitch">
+            <!-- The white pitch markings (drawn in SVG) -->
+            <svg class="pitch-lines" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="3" y="3" width="94" height="119"/>
+              <line x1="3" y1="62.5" x2="97" y2="62.5"/>
+              <circle cx="50" cy="62.5" r="11"/>
+              <rect x="22" y="3" width="56" height="18"/>
+              <rect x="36" y="3" width="28" height="7"/>
+              <rect x="22" y="104" width="56" height="18"/>
+              <rect x="36" y="115" width="28" height="7"/>
+            </svg>
+          </div>
+        </div>
+        <aside class="side-panel" id="side-panel"></aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: SET PIECES -->
+    <section id="panel-sp" class="panel" hidden>
+      <div id="sp-banner"></div>
+      <div class="formation-bar">
+        <div id="sp-tabs" class="formation-buttons"></div>
+        <button id="sp-reset" class="btn btn-ghost" type="button">Reset to last match</button>
+      </div>
+      <div id="sp-note" class="sp-note-bar" hidden></div>
+      <div class="team-layout sp-layout" id="sp-layout">
+        <div class="sp-wrap"><div class="sp-scroll" id="sp-scroll"></div></div>
+        <aside class="side-panel sp-side" id="sp-side-panel"></aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM BAR: live counts and the Send button (on both tabs) -->
+  <footer class="bottombar">
+    <div class="counts">
+      <span class="count" id="count-xi">XI 0/11</span>
+      <span class="count" id="count-subs">Subs 0</span>
+      <span class="count" id="count-out">Unavailable 0</span>
+      <span class="count" id="count-sp" hidden>Set pieces 0/0</span>
+    </div>
+    <button id="send-btn" class="btn btn-primary" type="button">Send&hellip;</button>
+  </footer>
+
+  <!-- CONFIRM DIALOG -->
+  <div class="overlay" id="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title">Send?</h2>
+      <div id="summary"></div>
+      <div class="dialog-buttons">
+        <button class="btn btn-ghost" id="cancel-send" type="button">Go back</button>
+        <button class="btn btn-primary" id="confirm-send" type="button">Send</button>
+      </div>
+      <p class="dialog-result" id="send-result" role="status"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  
+  <!-- PIN SCREEN: shown first. Nothing below it holds any data until the PIN is accepted. -->
+  <div class="pin-screen" id="pin-screen">
+    <form class="pin-box" id="pin-form" autocomplete="off">
+      <img class="crest" src="crest.png" alt="">
+      <h2>Matchday Selector</h2>
+      <label for="pin-input">Enter the PIN</label>
+      <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32" required>
+      <label class="pin-remember"><input type="checkbox" id="pin-remember"> Remember this device for 30 days</label>
+      <button class="btn btn-primary" id="pin-go" type="submit">Unlock</button>
+      <p class="pin-msg" id="pin-msg" role="alert" aria-live="polite"></p>
+    </form>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
