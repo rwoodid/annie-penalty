@@ -1184,7 +1184,7 @@ function drawTitle(){g.fillStyle='rgba(0,0,10,.35)';g.fillRect(0,0,W,H);
  const pu=1+.04*Math.sin(gt*5);g.save();g.translate(W/2,432);g.scale(pu,pu);button('play',-90,-22,180,44,'\u25b6 PLAY','#0f0',22);g.restore();btns[btns.length-1]={id:'play',x:90,y:410,w:180,h:44};
  button('trophies',12,462,108,30,'\u2605 TROPHIES','#ffd800',10,'rgba(40,30,0,.85)');button('kitroom',126,462,108,30,'KIT ROOM','#ff6b6b',10,'rgba(40,0,6,.85)');button('skills',240,462,108,30,'SKILLS','#0ff',10,'rgba(0,30,40,.85)');
  if(kitSave.fresh.length){const pu=1+.08*Math.sin(gt*8);g.save();g.translate(226,462);g.scale(pu,pu);g.fillStyle='#ff3b4e';rrect(-16,-7,32,13,4);g.fill();txt('NEW',0,0,8,'#fff','center',false);g.restore()}
- speaker(8,506);button('annie',46,502,148,30,'ANNIE\'S PENALTIES \u25b6','#f80',9,'rgba(30,15,0,.85)');button('taylor',200,502,152,30,'TAYLOR FREESTYLER \u25b6','#f80',9,'rgba(30,15,0,.85)')}
+ speaker(8,506);button('annie',46,502,92,30,'PENALTIES \u25b6','#f80',8,'rgba(30,15,0,.85)');button('taylor',142,502,92,30,'FREESTYLER \u25b6','#f80',8,'rgba(30,15,0,.85)');button('cookie',238,502,114,30,'COOKIE\'S VISION \u25b6','#7fe0ff',8,'rgba(0,20,40,.85)')}
 function drawOver(){g.fillStyle='rgba(0,0,10,.6)';g.fillRect(0,0,W,H);panel(20,60,320,384,'#ffd800');
  if(IMG.head.complete&&IMG.head.naturalWidth){g.drawImage(IMG.head,32,70,52,52)}
  txt('FULL TIME',W/2+20,86,26,'#ffd800');txt('SKY BEDWELL #27',W/2+20,108,10,'#fff');
@@ -1276,7 +1276,7 @@ function act(id){switch(id){
  case'trophies':st='trophies';S.select();break;case'skills':st='skills';S.select();break;case'back':st='title';S.select();break;
  case'kitroom':st='kitroom';kitSel=Math.max(0,KITS.findIndex(k=>k.id===kitSave.kit));S.select();break;case'combos':st='combos';S.select();break;case'backskills':st='skills';S.select();break;
  case'kitback':kitSave.fresh=[];kitPersist();st='title';S.select();break;
- case'annie':location.href='../';break;default:if(id&&id.startsWith('kit_')){const i=+id.slice(4);kitSel=i;equipKit(KITS[i].id)}break;case'taylor':location.href='../taylor/';break}}
+ case'annie':location.href='../';break;default:if(id&&id.startsWith('kit_')){const i=+id.slice(4);kitSel=i;equipKit(KITS[i].id)}break;case'taylor':location.href='../taylor/';break;case'cookie':location.href='../cookie/';break}}
 function toLogical(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-cv.clientLeft)*W/cv.clientWidth,y:(e.clientY-r.top-cv.clientTop)*H/cv.clientHeight}}
 function hitBtn(x,y){for(let i=btns.length-1;i>=0;i--){const b=btns[i];if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)return b.id}return null}
 let ptr=null;
