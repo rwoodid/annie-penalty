@@ -3,133 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow, noarchive">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://huuhvadkavsxkqtdvups.supabase.co; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#191919">
-  <title>Road to Fulham - Christmas Fitness Challenge - Swindon Town Women</title>
-  <meta name="apple-mobile-web-app-title" content="Road to Fulham">
-  <meta name="application-name" content="Road to Fulham">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="crest.png">
-  <link rel="stylesheet" href="style.css">
+  <title>This page has moved to richardwood.uk</title>
+  <meta http-equiv="refresh" content="0; url=https://richardwood.uk/fitness/">
+  <script>
+    location.replace('https://richardwood.uk/fitness/' + location.search + location.hash);
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; background: #191919; color: #EEEEEE; font-family: system-ui, sans-serif; border-left: 8px solid #FF0000; }
+    main { padding: 48px 24px; }
+    a { color: #F5C000; }
+  </style>
 </head>
-<body class="choosing">
-
-  <!-- HEADER: crest, club name, page title -->
-  <header class="site-header">
-    <img class="crest" src="crest.png" alt="Swindon Town crest">
-    <div class="titles">
-      <div class="club">Swindon Town Women</div>
-      <h1>Road to Fulham</h1>
-      <div class="subtitle">Christmas Fitness Challenge</div>
-    </div>
-    <div class="season">21 Dec &ndash; 3 Jan</div>
-  </header>
-
-  <!-- TABS -->
-  <nav class="tabs" role="tablist">
-    <button class="tab active" id="tab-plan" role="tab" data-tab="plan">My plan</button>
-    <button class="tab" id="tab-extra" role="tab" data-tab="extra">Extra work</button>
-    <button class="tab" id="tab-table" role="tab" data-tab="table">League table</button>
-  </nav>
-
+<body>
   <main>
-    <!-- MY PLAN -->
-    <section id="panel-plan" class="panel">
-      <div class="hero">
-        <div class="ring" id="ring" style="--p:0">
-          <div class="ring-in"><span id="ring-pct">0%</span><small id="ring-count">0 of 11</small></div>
-        </div>
-        <div class="hero-text">
-          <div class="who">
-            <span class="who-photo" id="who-photo"></span>
-            <div>
-              <div class="who-name" id="who-name"></div>
-              <button class="link-btn" id="switch-player" type="button">Not you? Switch player</button>
-            </div>
-          </div>
-          <p class="cheer" id="cheer"></p>
-        </div>
-      </div>
-
-      <div class="week-bar" id="week-bar">
-        <button class="week-btn selected" type="button" data-week="1">Week 1 <small>21&ndash;27 Dec</small></button>
-        <button class="week-btn" type="button" data-week="2">Week 2 <small>28 Dec&ndash;3 Jan</small></button>
-      </div>
-      <p class="rule">Do every session this week, on whichever day suits you. <b>Always do the speed session before a gym session.</b> Tap a session to see what to do.</p>
-      <div id="sessions" class="sessions"></div>
-      <p class="foot-note" id="rtt-note" hidden>3 Jan: Return to training (6 min test) with the squad.</p>
-    </section>
-
-    <!-- EXTRA WORK -->
-    <section id="panel-extra" class="panel" hidden>
-      <h2 class="section-title">Log extra work</h2>
-      <p class="hint">Done something extra or different, like a run, a match, the bike or a class? Log it here. Extras count as a bonus in the league table, but your plan % stays out of 11 sessions.</p>
-      <form class="extra-form" id="extra-form" autocomplete="off">
-        <label>
-          <span class="control-label">What did you do?</span>
-          <input type="text" id="extra-kind" maxlength="40" placeholder="e.g. Run, Bike, Gym, Match, Class" required>
-        </label>
-        <div class="chips" id="kind-chips"></div>
-        <label>
-          <span class="control-label">Minutes</span>
-          <input type="number" id="extra-minutes" inputmode="numeric" min="1" max="600" step="1" placeholder="e.g. 30" required>
-        </label>
-        <label>
-          <span class="control-label">Note (optional)</span>
-          <input type="text" id="extra-note" maxlength="200" placeholder="e.g. Easy 5k with Dad">
-        </label>
-        <button class="btn btn-primary" type="submit" id="extra-save">Save extra work</button>
-        <p class="form-msg" id="extra-msg" role="status"></p>
-      </form>
-      <h3 class="sub-title">Your extra work <span id="extra-count" class="gold"></span></h3>
-      <div id="extra-list" class="extra-list"></div>
-    </section>
-
-    <!-- LEAGUE TABLE -->
-    <section id="panel-table" class="panel" hidden>
-      <h2 class="section-title">League table</h2>
-      <p class="hint">Ranked by % of the 11 sessions done, then by extra work logged. Every session counts towards Fulham away!</p>
-      <div id="podium" class="podium"></div>
-      <div id="table" class="league"></div>
-    </section>
+    <p><a href="https://richardwood.uk/fitness/">This page has moved to richardwood.uk</a></p>
   </main>
-
-  <!-- WHO ARE YOU? (shown first, instead of a login) -->
-  <div class="pick-screen" id="pick-screen">
-    <div class="pick-inner">
-      <img class="crest" src="crest.png" alt="">
-      <h2>Road to Fulham</h2>
-      <p class="pick-challenge">Christmas Fitness Challenge</p>
-      <p class="pick-sub">Tap your name to start</p>
-      <div class="pick-grid" id="pick-grid"></div>
-      <p class="pick-msg" id="pick-msg" role="status"></p>
-    </div>
-  </div>
-
-  <!-- SESSION DETAIL -->
-  <div class="overlay" id="detail" hidden>
-    <div class="dialog detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <div class="detail-head">
-        <div>
-          <div class="detail-week" id="detail-week"></div>
-          <h2 id="detail-title"></h2>
-        </div>
-        <button class="close-btn" id="detail-close" type="button" aria-label="Close">&times;</button>
-      </div>
-      <div id="detail-body" class="detail-body"></div>
-      <div class="dialog-buttons">
-        <button class="btn btn-ghost" id="detail-back" type="button">Close</button>
-        <button class="btn btn-primary" id="detail-tick" type="button">Mark as done</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast" role="status" hidden></div>
-
-  <script src="app.js"></script>
 </body>
 </html>
