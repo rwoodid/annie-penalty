@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Annie Pens">
+<meta name="theme-color" content="#05070d">
+<meta name="format-detection" content="telephone=no">
+<title>Annie Colston's Penalty Shoot Out Remastered</title>
+<meta name="description" content="Can you beat Annie? Take on the keepers and get your name on the world scoreboard.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="stylesheet" href="css/app.css">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://anniepenalty.co.uk/remastered/">
+<meta property="og:site_name" content="Annie Colston's Penalty Shoot Out Remastered">
+<meta property="og:title" content="Annie Colston's Penalty Shoot Out Remastered">
+<meta property="og:description" content="Can you beat Annie? Take on the keepers and get your name on the world scoreboard.">
+<meta property="og:image" content="https://anniepenalty.co.uk/og-image.png">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="load"><h1>ANNIE COLSTON</h1><p>Preparing the stadium…</p><div id="bar"><i></i></div></div>
+
+<div class="hud" id="hud" hidden>
+  <div class="chip"><b>SCORE</b><span id="hudScore">0</span></div>
+  <div class="chip mid"><b id="hudLevel">LEVEL 1</b><span id="hudVs">VS CHLOE</span></div>
+  <div class="chip"><b>LIVES</b><span class="hearts" id="hudLives">♥♥♥</span></div>
+</div>
+<div id="banner"><div class="kicker" id="banK"></div><div class="big" id="banB"></div><div class="sub" id="banS"></div></div>
+<div id="cross"></div>
+<div id="prompt"></div>
+<div id="powerWrap"><div id="powerSweet"></div><div id="powerFill"></div></div>
+<button id="mute" type="button" aria-label="Mute">♪</button>
+<button id="joker" type="button">Play joker: Olivia</button>
+<div id="toast"></div>
+
+<section class="screen on" id="title">
+  <div class="card">
+    <div class="brandrow">
+      <a class="spon" id="sponTitle" href="https://www.coecapital.co.uk" target="_blank" rel="noopener">
+        <small>SPONSORED BY</small>
+        <img src="assets/coe-capital.png" alt="Coe Capital Wealth Management">
+      </a>
+      <div>
+        <p class="eyebrow">SWINDON TOWN WOMEN · NO. 9</p>
+        <h1 class="title">Penalty<br>Shoot Out</h1>
+      </div>
+    </div>
+    <p class="lede">Annie Colston steps up under the lights. Aim anywhere, read the keeper, and build a streak.</p>
+    <div class="meta"><span id="compTitle"></span><span id="careerTitle"></span></div>
+    <div class="row">
+      <button class="primary" id="playBtn" type="button">Play</button>
+      <button class="ghost" id="kitBtn" type="button">Kit room</button>
+    </div>
+    <p class="hint" id="titleHint">Drag to aim, lift to lock, then tap to strike. Stop the power in the green.</p>
+  </div>
+</section>
+
+<section class="screen" id="kit">
+  <div class="card">
+    <p class="eyebrow">KIT ROOM</p>
+    <h2 class="title" style="font-size:28px">Upgrades</h2>
+    <div class="preview"><div><b id="kitCareer">0</b><div class="note">Career points</div></div><div id="kitLook">Home · Classic</div></div>
+    <div class="kitgrid" id="kitGrid"></div>
+    <p class="hint" id="kitMsg">Tap an item to equip.</p>
+    <button class="wide ghost" id="kitBack" type="button">Back</button>
+  </div>
+</section>
+
+<section class="screen" id="board">
+  <div class="card">
+    <div class="brandrow">
+      <a class="spon" id="sponBoard" href="https://www.coecapital.co.uk" target="_blank" rel="noopener">
+        <small>SPONSORED BY</small>
+        <img src="assets/coe-capital.png" alt="Coe Capital Wealth Management">
+      </a>
+      <div><p class="eyebrow">LEADERBOARD</p><h2 class="title" style="font-size:28px">Top ten</h2></div>
+    </div>
+    <div class="tabs">
+      <button type="button" id="tabWorld" class="on">World</button>
+      <button type="button" id="tabMine">My best</button>
+    </div>
+    <p class="note" id="boardNote"></p>
+    <table id="boardTable"></table>
+    <p class="note" id="compBoard"></p>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="boardPlay" type="button">Play</button>
+      <button class="ghost" id="boardKit" type="button">Kit room</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="over">
+  <div class="card">
+    <p class="eyebrow">FULL TIME</p>
+    <h2 class="title">Game over</h2>
+    <p class="lede" id="overText"></p>
+    <button class="wide primary" id="overBtn" type="button">Continue</button>
+  </div>
+</section>
+
+<section class="screen" id="entry">
+  <div class="card">
+    <form id="s1" autocomplete="off" novalidate>
+      <p class="eyebrow">GREAT GAME</p>
+      <h2 class="title" style="font-size:28px">Save your score</h2>
+      <p class="lede" id="entScore"></p>
+      <label for="nick">Nickname (2-12 letters, numbers or spaces)</label>
+      <input type="text" id="nick" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <div class="err" id="err1"></div>
+      <p class="note">Keep it friendly. No real full names, please.</p>
+      <button class="wide primary" type="submit" style="margin-top:10px">Next</button>
+    </form>
+    <form id="s2" autocomplete="off" novalidate hidden>
+      <p class="eyebrow" id="s2h">ENTER THE COMPETITION?</p>
+      <p class="lede" id="s2sc"></p>
+      <div id="s2open">
+        <label for="email">Parent/carer email (optional, only to enter)</label>
+        <input type="email" id="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false">
+        <label class="ck"><input type="checkbox" id="consent"><span>I'm a parent/carer (or 18+) and agree to this email being used only to contact the winner. It's deleted after the competition.</span></label>
+        <p class="note">Your email is never shown. <a id="rulesLink" href="#">Rules</a></p>
+      </div>
+      <div id="s2closed" class="note" hidden>The competition has closed. Your score is saved on this device. <a id="rulesLink2" href="#">Rules</a></div>
+      <div class="err" id="err2"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost" type="button" id="skip">No thanks, just save</button>
+        <button class="primary" type="submit" id="enterBtn">Enter</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="screen" id="rules">
+  <div class="card">
+    <span class="draft">DRAFT - PLACEHOLDER RULES, NOT FINAL</span>
+    <h3>Competition rules (draft)</h3>
+    <ol>
+      <li>Free to enter. Play Annie Colston's Penalty Shoot Out and enter your score before the closing time shown in the game.</li>
+      <li>To enter, a parent or carer (or the player, if 18 or over) gives an email address and agrees to it being used only to contact the winner.</li>
+      <li>The highest score on the competition table when it closes wins. If scores tie, the earliest entry wins. Each email counts once, with its best score.</li>
+      <li>Prize: [TO BE CONFIRMED].</li>
+      <li>Entries with unsuitable nicknames, or scores that look like cheating, may be removed.</li>
+      <li>Emails are not shown publicly and are deleted after the competition, once the winner has been contacted.</li>
+      <li>Organiser and contact: [TO BE CONFIRMED].</li>
+    </ol>
+    <button type="button" id="rulesClose">Close</button>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
