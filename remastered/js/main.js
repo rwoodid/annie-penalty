@@ -6,9 +6,11 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('view');
 
 function qualityGuess() {
+  const forced = new URLSearchParams(location.search).get('q');
+  if (forced === 'low' || forced === 'mid' || forced === 'high') return forced;
   const mem = navigator.deviceMemory || 4;
   const mobile = matchMedia('(pointer:coarse)').matches;
-  if (mem <= 2 || (mobile && innerWidth < 400)) return 'low';
+  if (mem <= 2) return 'low';
   if (mobile || mem <= 4) return 'mid';
   return 'high';
 }
@@ -278,7 +280,9 @@ async function boot() {
   let acc = 0, last = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt;
-    while (acc >= 1 / 60) { game.tick(held); acc -= 1 / 60; }
+    const slow = game.state.st === 'result' && game.state.res === 'goal' && game.state.t < 70;
+    const step = slow ? 1 / 28 : 1 / 60;
+    while (acc >= step) { game.tick(held); acc -= step; }
     world.render(game.state);
     syncUI();
     fpsN++;

@@ -3,7 +3,7 @@
 ## Characters and animation
 
 - **Michelle** and **Soldier** character models and animation clips are the Mixamo sample assets distributed with the [Three.js](https://github.com/mrdoob/three.js) examples (`examples/models/gltf/Michelle.glb`, `Soldier.glb`). Mixamo assets are used under Adobe Mixamo’s terms for use in games and interactive experiences. Soldier clips (Idle, Walk, Run) are retargeted onto Michelle at runtime.
-- Kick, plant, follow-through, keeper set, dive, save and celebration poses are authored for this game on the Mixamo skeleton.
+- Kick, keeper ready stance, dives, save recovery and celebration are skeletal animation clips authored for this game on the Mixamo skeleton and blended with the locomotion clips.
 
 ## Engine
 
