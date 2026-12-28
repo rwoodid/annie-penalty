@@ -627,11 +627,13 @@ export async function createWorld(canvas, opts) {
           const clip = jumping ? 'DiveHigh' : state.kp.high ? (dir < 0 ? 'DiveHighL' : 'DiveHighR') : dir < 0 ? 'DiveL' : 'DiveR';
           playAction(keeper, clip, 0);
           const worldX = (((state.kp.tx || 240) - 240) / GW) * 7.32;
+          const ballX = ((((state.ball.saved ? state.ball.tx : state.kp.tx) || 240) - 240) / GW) * 7.32;
           const tx = jumping
             ? THREE.MathUtils.clamp(worldX, -1.15, 1.15)
-            : THREE.MathUtils.clamp(dir * Math.max(0.85, Math.abs(worldX)), -3.15, 3.15);
+            : THREE.MathUtils.clamp(dir * Math.max(0.85, state.ball.saved ? Math.abs(ballX) - 0.68 : Math.abs(worldX)), -3.15, 3.15);
           const ease = 1 - Math.pow(1 - Math.min(1, u / 0.90), 1.25);
           keeper.position.x = THREE.MathUtils.lerp(jumping ? 0 : dir * 0.12, tx, ease);
+          keeper.userData.catchX = tx;
           const target = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115);
           const reach = Math.max(0, target.y - 0.92);
           // The save resolves while the ball is still short of the line. A sine
@@ -641,7 +643,7 @@ export async function createWorld(canvas, opts) {
           const air = rise * rise * (3 - 2 * rise) * held;
           const peak = jumping
             ? Math.max(0.12, reach * 0.62)
-            : (state.kp.high ? 0.18 : 0.06) + reach * (state.kp.high ? 0.38 : 0.55);
+            : (state.kp.high ? 0.34 : 0.06) + reach * (state.kp.high ? 0.52 : 0.55);
           keeper.position.y = air * peak;
           keeper.position.z = 0.68 - u * 0.16;
           keeper.rotation.y = 0;
@@ -658,9 +660,11 @@ export async function createWorld(canvas, opts) {
         const rawX = (((state.kp.tx || 240) - 240) / GW) * 7.32;
         const jumping = state.kp.mode === 'jump' || !dir;
         const diveSide = keeper.userData.diveDir || dir || 1;
-        const tx = jumping
+        const fallback = jumping
           ? THREE.MathUtils.clamp(rawX, -1.15, 1.15)
           : THREE.MathUtils.clamp(diveSide * Math.max(0.85, Math.abs(rawX) || 1.4), -3.15, 3.15);
+        // ball.tx is rewritten to the parry as the save resolves, so land where the dive finished.
+        const tx = Number.isFinite(keeper.userData.catchX) ? keeper.userData.catchX : fallback;
         keeper.position.x = tx;
         keeper.position.z = 0.34;
         keeper.position.y = 0;

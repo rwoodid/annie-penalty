@@ -420,19 +420,19 @@ function poseDive(bones, rest, u, dir, high) {
   if (high && side) {
     // High corner: body leaves the ground toward the post, both hands reach up.
     if (bones.Hips && rest.Hips) {
-      bones.Hips.position.y = rest.Hips.p.y - 16 + 10 * push * (1 - drop) - 8 * extend - 28 * drop;
+      bones.Hips.position.y = rest.Hips.p.y - 8 + 16 * push * (1 - drop) - 2 * extend - 24 * drop;
     }
     applyEuler(bones.Hips, rest, -0.16 * extend, side * 0.06 * extend, -side * (0.38 * push + 0.70 * extend + 0.40 * drop));
     applyEuler(bones.Spine02, rest, -0.16 * extend, side * 0.05 * extend, -side * 0.12 * extend);
     applyEuler(bones.Spine, rest, -0.06 * extend, side * 0.03 * extend, -side * 0.04 * extend);
     if (side < 0) {
-      applyEuler(bones.LeftArm, rest, mix(1.12, 3.05, extend), -0.08, mix(-0.18, -0.22, extend));
-      applyEuler(bones.RightArm, rest, mix(1.12, 2.92, extend), -0.10, mix(0.18, -0.08, extend));
+      applyEuler(bones.LeftArm, rest, mix(1.12, 3.18, extend), -0.16, mix(-0.18, -0.28, extend));
+      applyEuler(bones.RightArm, rest, mix(1.12, 3.08, extend), -0.18, mix(0.18, -0.12, extend));
       applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.18, extend), 0.02, mix(-0.22, -0.02, extend));
       applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.06, extend), -0.02, mix(0.22, 0.12, extend));
     } else {
-      applyEuler(bones.RightArm, rest, mix(1.12, 3.05, extend), 0.08, mix(0.18, 0.22, extend));
-      applyEuler(bones.LeftArm, rest, mix(1.12, 2.92, extend), 0.10, mix(-0.18, 0.08, extend));
+      applyEuler(bones.RightArm, rest, mix(1.12, 3.18, extend), 0.16, mix(0.18, 0.28, extend));
+      applyEuler(bones.LeftArm, rest, mix(1.12, 3.08, extend), 0.18, mix(-0.18, 0.12, extend));
       applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.18, extend), -0.02, mix(0.22, 0.02, extend));
       applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.06, extend), 0.02, mix(-0.22, -0.12, extend));
     }
