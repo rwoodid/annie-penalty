@@ -363,12 +363,13 @@ function poseCelebrate(bones, rest, u) {
   applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
   applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
   applyEuler(bones.Head, rest, -0.16 * rise, 0.04 * rise, 0);
-  // Right fist pumps overhead. Left arm stays out as the counterbalance. Feet stay planted.
-  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.08 * rise);
+  // Right fist pumps overhead. Left arm stays bent and slightly out as the
+  // counterbalance. A larger left-arm roll threw that arm into a T-pose.
+  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.06 * rise);
   applyEuler(bones.RightShoulder, rest, 0, 0, 0.10 * rise);
-  applyEuler(bones.LeftArm, rest, 0.10 * rise, 0.08 * rise, 1.28 * rise);
+  applyEuler(bones.LeftArm, rest, 0.42 * rise, 0.16 * rise, -0.38 * rise);
   applyEuler(bones.RightArm, rest, (2.85 + 0.18 * pump) * rise, 0.12 * rise, 0.08 * rise);
-  applyEuler(bones.LeftForeArm, rest, 0.18 * rise, 0, 0);
+  applyEuler(bones.LeftForeArm, rest, 0.78 * rise, 0, 0);
   applyEuler(bones.RightForeArm, rest, (0.12 + 0.22 * pump) * rise, 0, 0);
   applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
   applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
