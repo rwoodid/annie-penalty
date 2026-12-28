@@ -332,11 +332,12 @@ function poseKick(bones, rest, t) {
   applyEuler(bones.LeftLeg, rest, mix(0.12, 0.46, plant) * held + 1.65 * hop, 0, 0);
   applyEuler(bones.LeftFoot, rest, mix(-0.04, -0.02, plant) * held - 0.30 * hop, 0.06 * plant, 0);
 
-  // Contact at u=0.40: knee still flexed, boot meeting the rear of the ball.
-  // The previous contact angles stopped short, and a deeper swing went through the crown.
-  const thigh = mix(mix(0.06, 0.52, back), -0.580, drive);
-  const knee = mix(mix(0.18, 1.12, back), 0.76, drive);
-  const ankle = mix(mix(-0.10, -0.28, back), -0.17, drive);
+  // Contact at u=0.40: knee flexed, boot lifted into the rear of the ball.
+  // A flatter contact planted the boot on the turf beside the ball, and a deeper
+  // swing drove the laces through the crown.
+  const thigh = mix(mix(0.06, 0.52, back), -0.74, drive);
+  const knee = mix(mix(0.18, 1.12, back), 1.08, drive);
+  const ankle = mix(mix(-0.10, -0.28, back), -0.28, drive);
   const swingThigh = mix(thigh, -1.05, follow);
   const swingKnee = mix(knee, 0.22, follow);
   const swingAnkle = mix(ankle, -0.32, follow);
