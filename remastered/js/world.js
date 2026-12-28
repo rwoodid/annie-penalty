@@ -510,7 +510,10 @@ export async function createWorld(canvas, opts) {
     const b = state.ball;
     const flying = state.st === 'result' || (state.st === 'run' && state.t > 26);
     if (flying) {
-      const p = state.st === 'run' ? Math.min(1, Math.max(0, (state.t - 26) / Math.max(1, b.D || 12))) : 1;
+      const raw = state.st === 'run' ? Math.min(1, Math.max(0, (state.t - 26) / Math.max(1, b.D || 12))) : 1;
+      // Rules catch a save at 85% of the flight. Finish the visible flight there
+      // so the ball meets the gloves instead of stopping short of them.
+      const p = state.st === 'run' && b.saved ? Math.min(1, raw / 0.85) : raw;
       const target = aimToWorld(b.tx || 240, b.ty || 115);
       const start = new THREE.Vector3(0, 0.11, 11);
       if (state.st === 'result' && state.res === 'goal') {
