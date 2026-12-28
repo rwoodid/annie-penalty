@@ -13,6 +13,21 @@ export function aimToWorld(ax, ay) {
   return new THREE.Vector3(x, Math.max(0.08, y), 0);
 }
 
+function visualDiveStart(state) {
+  const raw = (state.kp && state.kp.start) || 20;
+  // Unsaved dives wait until the ball is already at the goal, then the keeper
+  // launches and hangs. Start the visible dive just after the strike instead.
+  if (state.ball && state.ball.saved) return raw;
+  return Math.min(raw, 28);
+}
+
+function ballHasArrived(state, ball) {
+  if (!state.ball || state.st !== 'run' || state.t <= 26) return false;
+  const flight = Math.max(1, state.ball.D || 12);
+  if (state.ball.saved) return state.t > 26 + flight * 0.85;
+  return ball.position.z <= 1.15 || state.t >= 26 + flight - 1;
+}
+
 function groundKeeper(keeper, allowAir) {
   keeper.updateMatrixWorld(true);
   if (keeper.userData.root) keeper.userData.root.updateMatrixWorld(true);
@@ -608,7 +623,7 @@ export async function createWorld(canvas, opts) {
       keeper.rotation.set(0, tell * 0.1, 0);
       playAction(keeper, st === 'title' || st === 'table' || st === 'locker' ? 'Idle' : 'Ready');
     } else if (st === 'run' || st === 'result') {
-      const start = state.kp.start || 20;
+      const start = visualDiveStart(state);
       const kd = state.kp.KD || 12;
       const dir = state.kp.mode === 'jump' ? 0 : (state.kp.dir || 0);
       keeper.userData.diveDir = dir || keeper.userData.diveDir || 1;
@@ -641,9 +656,10 @@ export async function createWorld(canvas, opts) {
           // Rise into the ball, then come down. Holding the peak until the dive
           // clock ran out left the keeper hanging with her feet off the turf.
           const catchAt = 26 + Math.max(1, state.ball.D || 12) * (state.ball.saved ? 0.85 : 1);
+          const arrived = ballHasArrived(state, ball);
           const riseU = Math.max(0, Math.min(1, (state.t - start) / Math.max(1, catchAt - start)));
           const rise = riseU * riseU * (3 - 2 * riseU);
-          const drop = state.t <= catchAt ? 0 : Math.min(1, (state.t - catchAt) / 4);
+          const drop = arrived || state.t > catchAt ? 1 : 0;
           const air = rise * (1 - drop);
           // Keep a readable jump, but never launch the keeper after a ball that
           // is already over the bar or into a top corner she cannot reach.
@@ -655,7 +671,7 @@ export async function createWorld(canvas, opts) {
           keeper.rotation.y = 0;
           keeper.rotation.x = state.kp.high ? -0.08 * u : 0.04 * u;
           keeper.rotation.z = 0;
-          if (u >= 1) {
+          if (u >= 1 || arrived) {
             const landSide = keeper.userData.diveDir < 0 ? 'L' : 'R';
             playAction(keeper, 'Land' + landSide, 0.06);
             keeper.position.y = 0;
@@ -704,7 +720,7 @@ export async function createWorld(canvas, opts) {
     if ((st === 'run' || st === 'result') && String(keeper.userData.current || '').startsWith('Dive')) {
       const dive = keeper.userData.actions[keeper.userData.current];
       if (dive) {
-        const start = state.kp.start || 20;
+        const start = visualDiveStart(state);
         const kd = state.kp.KD || 12;
         const u = st === 'result' ? 1 : Math.max(0, Math.min(1, (state.t - start) / kd));
         dive.time = u * dive.getClip().duration;
@@ -722,9 +738,10 @@ export async function createWorld(canvas, opts) {
         keeper.userData.mixer.update(0);
       }
     }
-    const diveStart = state.kp.start || 20;
+    const diveStart = visualDiveStart(state);
     const diveKd = state.kp.KD || 12;
-    const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
+    const arrived = ballHasArrived(state, ball);
+    const diving = st === 'run' && !arrived && state.t >= diveStart && state.t < diveStart + diveKd;
     const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
     const catchAt = 26 + Math.max(1, (state.ball && state.ball.D) || 12) * (state.ball && state.ball.saved ? 0.85 : 1);
     const airborne = diving && diveU < 0.96 && state.t <= catchAt + 1;
