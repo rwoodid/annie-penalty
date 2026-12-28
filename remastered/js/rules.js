@@ -254,11 +254,18 @@ export function createGame(hooks = {}) {
     if (dbg.force === 'goal') ball.saved = false;
     if (ball.saved) { hx = tx; hy = ty; }
     kp.sx = kp.x; kp.cx = kp.x; kp.cy = GROUND - 42; kp.landed = false; kp.high = hy < GY + GH * .5;
-    if (pl.c === 1) { kp.mode = 'jump'; kp.tx = GX + GW / 2; kp.high = pl.r === 0 || (ball.saved && ty < GY + 50); }
-    else {
+    // A save has to meet the ball. A centre shot stays a jump even if the
+    // keeper guessed a side; tx === kp.x used to fall through to a right dive.
+    const saveCentre = ball.saved && Math.abs(tx - (GX + GW / 2)) < GW / 6;
+    if (saveCentre || (!ball.saved && pl.c === 1)) {
+      kp.mode = 'jump'; kp.dir = 0; kp.tx = ball.saved ? tx : GX + GW / 2;
+      kp.high = pl.r === 0 || (ball.saved && ty < GY + 50);
+    } else {
       kp.mode = 'dive'; kp.dir = pl.c === 0 ? -1 : 1;
       if (ball.saved) kp.dir = tx < kp.x ? -1 : 1;
+      if (!kp.dir) kp.dir = tx < kp.x ? -1 : 1;
       kp.tx = hx - kp.dir * 42; kp.ty = Math.min(GROUND - 30, hy + 12);
+      if (ball.saved) kp.high = ty < GY + GH * .5;
     }
     ball.tx = tx; ball.ty = ty; ball.kind = kind; ball.green = inGreen; ball.weak = weak;
     ball.fire = streak >= 5 || loadout.ball === 'fire';

@@ -393,28 +393,56 @@ function poseDive(bones, rest, u, dir, high) {
   // Reach finishes as the ball arrives. An earlier extend laid the keeper on
   // the turf while the ball was still in flight.
   const push = smooth01(t / 0.22);
-  const extend = smooth01((t - 0.14) / 0.70);
-  const drop = smooth01((t - 0.84) / 0.16);
+  const extend = smooth01((t - 0.14) / 0.78);
+  const drop = smooth01((t - 0.92) / 0.08);
   const side = dir || 0;
   poseReady(bones, rest, true, 0);
   if (push <= 0 && drop <= 0) return;
-  if (high) {
+  if (high && !side) {
     if (bones.Hips && rest.Hips) {
-      bones.Hips.position.y = rest.Hips.p.y - 16 + 14 * push * (1 - drop) - 4 * extend - 18 * drop;
+      bones.Hips.position.y = rest.Hips.p.y - 16 + 18 * push * (1 - drop) - 2 * extend - 22 * drop;
     }
-    applyEuler(bones.Hips, rest, -0.18 * push - 0.10 * drop, 0, 0);
-    applyEuler(bones.Spine02, rest, -0.10 * push + 0.12 * drop, 0, 0);
-    applyEuler(bones.LeftArm, rest, mix(1.12, 2.55, extend), 0.04, -0.16);
-    applyEuler(bones.RightArm, rest, mix(1.12, 2.58, extend), -0.04, 0.16);
-    applyEuler(bones.LeftForeArm, rest, 0.06, 0, 0);
-    applyEuler(bones.RightForeArm, rest, 0.06, 0, 0);
-    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.08, push) + 0.18 * drop, 0.06, -0.10);
-    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.06, push) + 0.18 * drop, -0.06, 0.10);
-    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.28, push) + 0.40 * drop, 0, 0);
-    applyEuler(bones.RightLeg, rest, mix(0.92, 0.26, push) + 0.40 * drop, 0, 0);
+    applyEuler(bones.Hips, rest, -0.22 * push - 0.08 * drop, 0, 0);
+    applyEuler(bones.Spine02, rest, -0.12 * push + 0.10 * drop, 0, 0);
+    applyEuler(bones.LeftArm, rest, mix(1.12, 2.85, extend), 0.04, -0.12);
+    applyEuler(bones.RightArm, rest, mix(1.12, 2.88, extend), -0.04, 0.12);
+    applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
+    applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.18, push) + 0.22 * drop, 0.06, -0.10);
+    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.16, push) + 0.22 * drop, -0.06, 0.10);
+    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.22, push) + 0.40 * drop, 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.92, 0.20, push) + 0.40 * drop, 0, 0);
     applyEuler(bones.LeftFoot, rest, -0.10, 0.06, 0);
     applyEuler(bones.RightFoot, rest, -0.10, -0.06, 0);
-    applyEuler(bones.Head, rest, -0.18 * push, 0, 0);
+    applyEuler(bones.Head, rest, -0.22 * push, 0, 0);
+    return;
+  }
+  if (high && side) {
+    // High corner: body leaves the ground toward the post, both hands reach up.
+    if (bones.Hips && rest.Hips) {
+      bones.Hips.position.y = rest.Hips.p.y - 16 + 10 * push * (1 - drop) - 8 * extend - 28 * drop;
+    }
+    applyEuler(bones.Hips, rest, -0.16 * extend, side * 0.06 * extend, -side * (0.38 * push + 0.70 * extend + 0.40 * drop));
+    applyEuler(bones.Spine02, rest, -0.16 * extend, side * 0.05 * extend, -side * 0.12 * extend);
+    applyEuler(bones.Spine, rest, -0.06 * extend, side * 0.03 * extend, -side * 0.04 * extend);
+    if (side < 0) {
+      applyEuler(bones.LeftArm, rest, mix(1.12, 3.05, extend), -0.08, mix(-0.18, -0.22, extend));
+      applyEuler(bones.RightArm, rest, mix(1.12, 2.92, extend), -0.10, mix(0.18, -0.08, extend));
+      applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.18, extend), 0.02, mix(-0.22, -0.02, extend));
+      applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.06, extend), -0.02, mix(0.22, 0.12, extend));
+    } else {
+      applyEuler(bones.RightArm, rest, mix(1.12, 3.05, extend), 0.08, mix(0.18, 0.22, extend));
+      applyEuler(bones.LeftArm, rest, mix(1.12, 2.92, extend), 0.10, mix(-0.18, 0.08, extend));
+      applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.18, extend), -0.02, mix(0.22, 0.02, extend));
+      applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.06, extend), 0.02, mix(-0.22, -0.12, extend));
+    }
+    applyEuler(bones.LeftLeg, rest, mix(0.98, 0.18, extend), 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.98, 0.16, extend), 0, 0);
+    applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
+    applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
+    applyEuler(bones.LeftFoot, rest, 0.08 * extend, 0.04, 0);
+    applyEuler(bones.RightFoot, rest, 0.08 * extend, -0.04, 0);
+    applyEuler(bones.Head, rest, -0.16 * extend, side * 0.18 * extend, -side * 0.04 * extend);
     return;
   }
   // Lateral dive: push off, both hands lead toward the corner, body follows, then drops.
@@ -603,6 +631,8 @@ export async function loadActors(quality) {
     clips.DiveL = bakeClip(root, rest, 'DiveL', 0.46, (u) => poseDive(bones, rest, u, -1, false));
     clips.DiveR = bakeClip(root, rest, 'DiveR', 0.46, (u) => poseDive(bones, rest, u, 1, false));
     clips.DiveHigh = bakeClip(root, rest, 'DiveHigh', 0.46, (u) => poseDive(bones, rest, u, 0, true));
+    clips.DiveHighL = bakeClip(root, rest, 'DiveHighL', 0.46, (u) => poseDive(bones, rest, u, -1, true));
+    clips.DiveHighR = bakeClip(root, rest, 'DiveHighR', 0.46, (u) => poseDive(bones, rest, u, 1, true));
     clips.LandL = bakeClip(root, rest, 'LandL', 0.35, () => poseLand(bones, rest, -1));
     clips.LandR = bakeClip(root, rest, 'LandR', 0.35, () => poseLand(bones, rest, 1));
     clips.GetUpL = bakeClip(root, rest, 'GetUpL', 0.55, (u) => poseGetUp(bones, rest, u, -1));

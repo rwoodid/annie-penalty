@@ -620,17 +620,21 @@ export async function createWorld(canvas, opts) {
           keeper.rotation.set(0, 0, 0);
           playAction(keeper, 'Ready');
         } else {
-          const clip = (state.kp.mode === 'jump' || (state.kp.high && !dir)) ? 'DiveHigh' : dir < 0 ? 'DiveL' : 'DiveR';
+          const jumping = state.kp.mode === 'jump' || !dir;
+          const clip = jumping ? 'DiveHigh' : state.kp.high ? (dir < 0 ? 'DiveHighL' : 'DiveHighR') : dir < 0 ? 'DiveL' : 'DiveR';
           playAction(keeper, clip, 0);
-          const rawX = ((state.kp.tx || 240) - 240) / GW * 7.32;
-          const side = dir || (rawX >= 0 ? 1 : -1);
-          const tx = THREE.MathUtils.clamp(side === 0 ? rawX : side * Math.max(0.85, Math.abs(rawX)), -3.15, 3.15);
-          const ease = 1 - Math.pow(1 - Math.min(1, u / 0.86), 1.25);
-          keeper.position.x = THREE.MathUtils.lerp(side * 0.12, tx, ease);
+          const worldX = (((state.kp.tx || 240) - 240) / GW) * 7.32;
+          const tx = jumping
+            ? THREE.MathUtils.clamp(worldX, -1.15, 1.15)
+            : THREE.MathUtils.clamp(dir * Math.max(0.85, Math.abs(worldX)), -3.15, 3.15);
+          const ease = 1 - Math.pow(1 - Math.min(1, u / 0.94), 1.25);
+          keeper.position.x = THREE.MathUtils.lerp(jumping ? 0 : dir * 0.12, tx, ease);
           const target = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115);
           const reach = Math.max(0, target.y - 0.92);
-          const air = u < 0.86 ? Math.sin((u / 0.86) * Math.PI) : 0;
-          const peak = (state.kp.high ? 0.16 : 0.08) + reach * 0.72;
+          const air = u < 0.94 ? Math.sin((u / 0.94) * Math.PI) : 0;
+          const peak = jumping
+            ? Math.max(0.10, reach * 0.55)
+            : (state.kp.high ? 0.22 : 0.08) + reach * (state.kp.high ? 0.42 : 0.72);
           keeper.position.y = air * peak;
           keeper.position.z = 0.42 - u * 0.08;
           keeper.rotation.y = 0;
@@ -644,9 +648,12 @@ export async function createWorld(canvas, opts) {
           }
         }
       } else {
-        const rawX = ((state.kp.tx || 240) - 240) / GW * 7.32;
+        const rawX = (((state.kp.tx || 240) - 240) / GW) * 7.32;
+        const jumping = state.kp.mode === 'jump' || !dir;
         const diveSide = keeper.userData.diveDir || dir || 1;
-        const tx = THREE.MathUtils.clamp(diveSide * Math.max(0.85, Math.abs(rawX) || 1.4), -3.15, 3.15);
+        const tx = jumping
+          ? THREE.MathUtils.clamp(rawX, -1.15, 1.15)
+          : THREE.MathUtils.clamp(diveSide * Math.max(0.85, Math.abs(rawX) || 1.4), -3.15, 3.15);
         keeper.position.x = tx;
         keeper.position.z = 0.34;
         keeper.position.y = 0;
@@ -702,7 +709,7 @@ export async function createWorld(canvas, opts) {
     const diveKd = state.kp.KD || 12;
     const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
     const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
-    const airborne = diving && diveU < 0.86;
+    const airborne = diving && diveU < 0.94;
     groundKeeper(keeper, airborne ? 'dive' : false);
     if (!airborne) groundKeeper(keeper, false);
     groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
