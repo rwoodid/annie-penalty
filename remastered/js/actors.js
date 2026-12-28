@@ -333,14 +333,13 @@ function poseKick(bones, rest, t) {
   applyEuler(bones.LeftFoot, rest, mix(-0.04, -0.02, plant) * held - 0.30 * hop, 0.06 * plant, 0);
 
   // Contact at u=0.40: knee flexed, boot lifted into the rear of the ball.
-  // A flatter contact planted the boot on the turf beside the ball, and a deeper
-  // swing drove the laces through the crown.
-  const thigh = mix(mix(0.06, 0.52, back), -0.74, drive);
-  const knee = mix(mix(0.18, 1.12, back), 1.08, drive);
-  const ankle = mix(mix(-0.10, -0.28, back), -0.28, drive);
-  const swingThigh = mix(thigh, -1.05, follow);
-  const swingKnee = mix(knee, 0.22, follow);
-  const swingAnkle = mix(ankle, -0.32, follow);
+  // The previous contact angles left the toe short of the ball when it left.
+  const thigh = mix(mix(0.06, 0.52, back), -0.95, drive);
+  const knee = mix(mix(0.18, 1.12, back), 1.02, drive);
+  const ankle = mix(mix(-0.10, -0.28, back), -0.26, drive);
+  const swingThigh = mix(thigh, -1.22, follow);
+  const swingKnee = mix(knee, 0.28, follow);
+  const swingAnkle = mix(ankle, -0.30, follow);
   applyEuler(bones.RightUpLeg, rest, mix(swingThigh, -0.12, land) * held, -0.05 * drive, 0.05 * drive);
   applyEuler(bones.RightLeg, rest, mix(swingKnee, 0.18, land) * held, 0, 0);
   applyEuler(bones.RightFoot, rest, mix(swingAnkle, -0.08, land) * held, 0, 0);
@@ -363,14 +362,14 @@ function poseCelebrate(bones, rest, u) {
   applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
   applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
   applyEuler(bones.Head, rest, -0.16 * rise, 0.04 * rise, 0);
-  // Right fist pumps overhead. Left arm stays bent and slightly out as the
-  // counterbalance. A larger left-arm roll threw that arm into a T-pose.
-  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.06 * rise);
-  applyEuler(bones.RightShoulder, rest, 0, 0, 0.10 * rise);
-  applyEuler(bones.LeftArm, rest, 0.42 * rise, 0.16 * rise, -0.38 * rise);
-  applyEuler(bones.RightArm, rest, (2.85 + 0.18 * pump) * rise, 0.12 * rise, 0.08 * rise);
-  applyEuler(bones.LeftForeArm, rest, 0.78 * rise, 0, 0);
-  applyEuler(bones.RightForeArm, rest, (0.12 + 0.22 * pump) * rise, 0, 0);
+  // Right fist pumps overhead. Left arm stays bent beside the ribs from the
+  // first frame. Scaling that arm up from the rest pose swung it through a T-pose.
+  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.04);
+  applyEuler(bones.RightShoulder, rest, 0, 0, 0.08 * rise);
+  applyEuler(bones.LeftArm, rest, 0.22 + 0.16 * rise, 0.08, -0.62);
+  applyEuler(bones.RightArm, rest, 0.18 + (2.70 + 0.16 * pump) * rise, 0.10 * rise, 0.28 - 0.16 * rise);
+  applyEuler(bones.LeftForeArm, rest, 0.92, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.16 + 0.18 * pump * rise, 0, 0);
   applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
   applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
   applyEuler(bones.LeftLeg, rest, 0.14 + 0.05 * pump, 0, 0);

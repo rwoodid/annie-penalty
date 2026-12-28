@@ -687,7 +687,7 @@ export async function createWorld(canvas, opts) {
       const contact = 0.40 * duration;
       let clipT;
       if (st === 'run') {
-        clipT = state.t <= 12 ? 0 : state.t < 26 ? ((state.t - 12) / 14) * contact : contact + (state.t - 26) / 42;
+        clipT = state.t <= 12 ? 0 : state.t < 26 ? ((state.t - 12) / 14) * contact : contact + (state.t - 26) / 22;
       } else {
         clipT = contact + 0.05 + state.t / 42;
       }
