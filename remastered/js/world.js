@@ -641,11 +641,11 @@ export async function createWorld(canvas, opts) {
           const rise = Math.min(1, u / 0.24);
           const held = u < 0.96 ? 1 : Math.max(0, 1 - (u - 0.96) / 0.04);
           const air = rise * rise * (3 - 2 * rise) * held;
-          // A high central save is a jump, but the old peak left the boots
-          // nearly a metre off the turf while the gloves sat above the ball.
+          // Keep a readable jump, but never launch the keeper after a ball that
+          // is already over the bar or into a top corner she cannot reach.
           const peak = jumping
-            ? Math.max(0.10, reach * 0.28)
-            : (state.kp.high ? 0.22 : 0.06) + reach * (state.kp.high ? 0.36 : 0.42);
+            ? Math.min(0.30, Math.max(0.08, reach * 0.24))
+            : Math.min(state.kp.high ? 0.38 : 0.20, (state.kp.high ? 0.14 : 0.05) + reach * (state.kp.high ? 0.20 : 0.28));
           keeper.position.y = air * peak;
           keeper.position.z = 0.68 - u * 0.16;
           keeper.rotation.y = 0;
