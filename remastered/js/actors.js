@@ -404,8 +404,8 @@ function poseDive(bones, rest, u, dir, high) {
     }
     applyEuler(bones.Hips, rest, -0.22 * push - 0.08 * drop, 0, 0);
     applyEuler(bones.Spine02, rest, -0.12 * push + 0.10 * drop, 0, 0);
-    applyEuler(bones.LeftArm, rest, mix(1.12, 2.85, extend), 0.04, -0.12);
-    applyEuler(bones.RightArm, rest, mix(1.12, 2.88, extend), -0.04, 0.12);
+    applyEuler(bones.LeftArm, rest, mix(1.12, 2.72, extend), 0.18 * extend, -0.10);
+    applyEuler(bones.RightArm, rest, mix(1.12, 2.74, extend), -0.18 * extend, 0.10);
     applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.18, push) + 0.22 * drop, 0.06, -0.10);

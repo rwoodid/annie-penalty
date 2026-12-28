@@ -627,16 +627,20 @@ export async function createWorld(canvas, opts) {
           const tx = jumping
             ? THREE.MathUtils.clamp(worldX, -1.15, 1.15)
             : THREE.MathUtils.clamp(dir * Math.max(0.85, Math.abs(worldX)), -3.15, 3.15);
-          const ease = 1 - Math.pow(1 - Math.min(1, u / 0.94), 1.25);
+          const ease = 1 - Math.pow(1 - Math.min(1, u / 0.90), 1.25);
           keeper.position.x = THREE.MathUtils.lerp(jumping ? 0 : dir * 0.12, tx, ease);
           const target = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115);
           const reach = Math.max(0, target.y - 0.92);
-          const air = u < 0.94 ? Math.sin((u / 0.94) * Math.PI) : 0;
+          // The save resolves while the ball is still short of the line. A sine
+          // arc peaked mid-dive and had the keeper dropping before the ball arrived.
+          const rise = Math.min(1, u / 0.24);
+          const held = u < 0.96 ? 1 : Math.max(0, 1 - (u - 0.96) / 0.04);
+          const air = rise * rise * (3 - 2 * rise) * held;
           const peak = jumping
-            ? Math.max(0.10, reach * 0.55)
-            : (state.kp.high ? 0.22 : 0.08) + reach * (state.kp.high ? 0.42 : 0.72);
+            ? Math.max(0.12, reach * 0.62)
+            : (state.kp.high ? 0.18 : 0.06) + reach * (state.kp.high ? 0.38 : 0.55);
           keeper.position.y = air * peak;
-          keeper.position.z = 0.42 - u * 0.08;
+          keeper.position.z = 0.68 - u * 0.16;
           keeper.rotation.y = 0;
           keeper.rotation.x = state.kp.high ? -0.08 * u : 0.04 * u;
           keeper.rotation.z = 0;
@@ -709,7 +713,7 @@ export async function createWorld(canvas, opts) {
     const diveKd = state.kp.KD || 12;
     const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
     const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
-    const airborne = diving && diveU < 0.94;
+    const airborne = diving && diveU < 0.96;
     groundKeeper(keeper, airborne ? 'dive' : false);
     if (!airborne) groundKeeper(keeper, false);
     groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
