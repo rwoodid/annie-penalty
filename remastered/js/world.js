@@ -32,6 +32,7 @@ function groundKeeper(keeper, allowAir) {
   });
   if (!Number.isFinite(minY)) return;
   if (minY < 0.012) keeper.position.y += 0.012 - minY;
+  else if (allowAir === 'dive') { /* keep the reach in the air until the ball arrives */ }
   else if (!allowAir && minY > 0.020) keeper.position.y -= minY - 0.014;
   else if (allowAir && minY > 0.055) keeper.position.y -= minY - 0.04;
   keeper.updateMatrixWorld(true);
@@ -624,10 +625,12 @@ export async function createWorld(canvas, opts) {
           const rawX = ((state.kp.tx || 240) - 240) / GW * 7.32;
           const side = dir || (rawX >= 0 ? 1 : -1);
           const tx = THREE.MathUtils.clamp(side === 0 ? rawX : side * Math.max(0.85, Math.abs(rawX)), -3.15, 3.15);
-          const ease = 1 - Math.pow(1 - u, 1.35);
+          const ease = 1 - Math.pow(1 - Math.min(1, u / 0.86), 1.25);
           keeper.position.x = THREE.MathUtils.lerp(side * 0.12, tx, ease);
-          const peak = state.kp.high ? 0.10 : 0.035;
-          const air = u < 0.50 ? Math.sin((u / 0.50) * Math.PI) : 0;
+          const target = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115);
+          const reach = Math.max(0, target.y - 0.92);
+          const air = u < 0.86 ? Math.sin((u / 0.86) * Math.PI) : 0;
+          const peak = (state.kp.high ? 0.16 : 0.08) + reach * 0.72;
           keeper.position.y = air * peak;
           keeper.position.z = 0.42 - u * 0.08;
           keeper.rotation.y = 0;
@@ -699,8 +702,8 @@ export async function createWorld(canvas, opts) {
     const diveKd = state.kp.KD || 12;
     const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
     const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
-    const airborne = diving && diveU < 0.50;
-    groundKeeper(keeper, airborne);
+    const airborne = diving && diveU < 0.86;
+    groundKeeper(keeper, airborne ? 'dive' : false);
     if (!airborne) groundKeeper(keeper, false);
     groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
     annieBlob.position.set(annie.position.x, 0.025, annie.position.z);
