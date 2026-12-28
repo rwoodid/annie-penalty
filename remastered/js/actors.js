@@ -440,10 +440,10 @@ function poseDive(bones, rest, u, dir, high, low) {
     applyEuler(bones.RightArm, rest, mix(1.12, 2.74, extend), -0.18 * extend, 0.10);
     applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
-    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.18, push) + 0.22 * drop, 0.06, -0.10);
-    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.16, push) + 0.22 * drop, -0.06, 0.10);
-    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.22, push) + 0.40 * drop, 0, 0);
-    applyEuler(bones.RightLeg, rest, mix(0.92, 0.20, push) + 0.40 * drop, 0, 0);
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.34, push) + 0.22 * drop, 0.06, -0.10);
+    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.32, push) + 0.22 * drop, -0.06, 0.10);
+    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.78, push) + 0.28 * drop, 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.92, 0.74, push) + 0.28 * drop, 0, 0);
     applyEuler(bones.LeftFoot, rest, -0.10, 0.06, 0);
     applyEuler(bones.RightFoot, rest, -0.10, -0.06, 0);
     applyEuler(bones.Head, rest, -0.22 * push, 0, 0);
@@ -454,7 +454,7 @@ function poseDive(bones, rest, u, dir, high, low) {
     if (bones.Hips && rest.Hips) {
       bones.Hips.position.y = rest.Hips.p.y - 8 + 16 * push * (1 - drop) - 2 * extend - 24 * drop;
     }
-    applyEuler(bones.Hips, rest, -0.16 * extend, side * 0.06 * extend, -side * (0.38 * push + 0.70 * extend + 0.40 * drop));
+    applyEuler(bones.Hips, rest, -0.16 * extend, side * 0.06 * extend, -side * (0.46 * push + 0.92 * extend + 0.40 * drop));
     applyEuler(bones.Spine02, rest, -0.16 * extend, side * 0.05 * extend, -side * 0.12 * extend);
     applyEuler(bones.Spine, rest, -0.06 * extend, side * 0.03 * extend, -side * 0.04 * extend);
     if (side < 0) {
@@ -468,8 +468,8 @@ function poseDive(bones, rest, u, dir, high, low) {
       applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.18, extend), -0.02, mix(0.22, 0.02, extend));
       applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.06, extend), 0.02, mix(-0.22, -0.12, extend));
     }
-    applyEuler(bones.LeftLeg, rest, mix(0.98, 0.18, extend), 0, 0);
-    applyEuler(bones.RightLeg, rest, mix(0.98, 0.16, extend), 0, 0);
+    applyEuler(bones.LeftLeg, rest, mix(0.98, 0.42, extend), 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.98, 0.38, extend), 0, 0);
     applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.LeftFoot, rest, 0.08 * extend, 0.04, 0);

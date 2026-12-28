@@ -638,11 +638,13 @@ export async function createWorld(canvas, opts) {
           keeper.userData.catchX = tx;
           const target = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115);
           const reach = Math.max(0, target.y - 0.92);
-          // The save resolves while the ball is still short of the line. A sine
-          // arc peaked mid-dive and had the keeper dropping before the ball arrived.
-          const rise = Math.min(1, u / 0.24);
-          const held = u < 0.96 ? 1 : Math.max(0, 1 - (u - 0.96) / 0.04);
-          const air = rise * rise * (3 - 2 * rise) * held;
+          // Rise into the ball, then come down. Holding the peak until the dive
+          // clock ran out left the keeper hanging with her feet off the turf.
+          const catchAt = 26 + Math.max(1, state.ball.D || 12) * (state.ball.saved ? 0.85 : 1);
+          const riseU = Math.max(0, Math.min(1, (state.t - start) / Math.max(1, catchAt - start)));
+          const rise = riseU * riseU * (3 - 2 * riseU);
+          const drop = state.t <= catchAt ? 0 : Math.min(1, (state.t - catchAt) / 4);
+          const air = rise * (1 - drop);
           // Keep a readable jump, but never launch the keeper after a ball that
           // is already over the bar or into a top corner she cannot reach.
           const peak = jumping
@@ -724,7 +726,8 @@ export async function createWorld(canvas, opts) {
     const diveKd = state.kp.KD || 12;
     const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
     const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
-    const airborne = diving && diveU < 0.96;
+    const catchAt = 26 + Math.max(1, (state.ball && state.ball.D) || 12) * (state.ball && state.ball.saved ? 0.85 : 1);
+    const airborne = diving && diveU < 0.96 && state.t <= catchAt + 1;
     groundKeeper(keeper, airborne ? 'dive' : false);
     if (!airborne) groundKeeper(keeper, false);
     groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
