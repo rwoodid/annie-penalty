@@ -13,6 +13,30 @@ export function aimToWorld(ax, ay) {
   return new THREE.Vector3(x, Math.max(0.08, y), 0);
 }
 
+function groundKeeper(keeper, allowAir) {
+  keeper.updateMatrixWorld(true);
+  if (keeper.userData.root) keeper.userData.root.updateMatrixWorld(true);
+  let minY = Infinity;
+  const v = new THREE.Vector3();
+  keeper.traverse(obj => {
+    if (!obj.isSkinnedMesh || !obj.skeleton) return;
+    obj.skeleton.update();
+    const pos = obj.geometry.attributes.position;
+    const step = Math.max(1, Math.floor(pos.count / 2400));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i);
+      obj.applyBoneTransform(i, v);
+      obj.localToWorld(v);
+      if (v.y < minY) minY = v.y;
+    }
+  });
+  if (!Number.isFinite(minY)) return;
+  if (minY < 0.012) keeper.position.y += 0.012 - minY;
+  else if (!allowAir && minY > 0.020) keeper.position.y -= minY - 0.014;
+  else if (allowAir && minY > 0.055) keeper.position.y -= minY - 0.04;
+  keeper.updateMatrixWorld(true);
+}
+
 function grassTexture() {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 1024;
@@ -387,9 +411,9 @@ export async function createWorld(canvas, opts) {
   annie.position.set(-0.55, 0, 12.15);
   keeper.position.set(0, 0, 0.42);
   olivia.position.set(-3.4, 0, 12.4);
-  olivia.scale.setScalar(0.72);
-  olivia.visible = false;
-  scene.add(annie, keeper, olivia);
+    olivia.visible = false;
+    scene.add(annie, keeper, olivia);
+    keeper.userData.diveDir = 1;
   annie.rotation.y = Math.PI;
   keeper.rotation.y = 0;
 
@@ -461,8 +485,8 @@ export async function createWorld(canvas, opts) {
     annie = actors.makePerson('annie', loadout, null);
     keeper = actors.makePerson('keeper', loadout, keeperId);
     olivia = actors.makePerson('olivia', loadout, null);
-    olivia.scale.setScalar(0.72);
     scene.add(annie, keeper, olivia);
+    keeper.userData.diveDir = 1;
     annie.position.set(-0.55, 0, 12.15);
     keeper.position.set(0, 0, 0.42);
     olivia.position.set(-3.4, 0, 12.4);
@@ -483,9 +507,9 @@ export async function createWorld(canvas, opts) {
 
   function placeBall(state) {
     const b = state.ball;
-    const flying = state.st === 'result' || (state.st === 'run' && state.t >= 26);
+    const flying = state.st === 'result' || (state.st === 'run' && state.t > 26);
     if (flying) {
-      const p = state.st === 'run' ? Math.min(1, (state.t - 26) / Math.max(1, b.D || 12)) : 1;
+      const p = state.st === 'run' ? Math.min(1, Math.max(0, (state.t - 26) / Math.max(1, b.D || 12))) : 1;
       const target = aimToWorld(b.tx || 240, b.ty || 115);
       const start = new THREE.Vector3(0, 0.11, 11);
       if (state.st === 'result' && state.res === 'goal') {
@@ -517,7 +541,7 @@ export async function createWorld(canvas, opts) {
 
   function animateActors(state, dt) {
     const st = state.st;
-    olivia.visible = !!(state.joker || (st === 'joker'));
+    olivia.visible = !!(state.joker || st === 'joker' || (st === 'result' && state.res === 'goal' && state.t > 22));
     keeper.rotation.x = 0;
     keeper.rotation.z = 0;
 
@@ -536,14 +560,38 @@ export async function createWorld(canvas, opts) {
       playAction(olivia, state.t < 150 ? 'Walk' : 'Idle');
       playAction(keeper, st === 'title' || st === 'table' || st === 'locker' ? 'Idle' : 'Ready');
     } else if (st === 'run') {
-      const runU = Math.min(1, state.t / 26);
-      annie.position.set(-0.72 + runU * 0.48, 0, 12.7 - runU * 1.45);
-      annie.rotation.y = Math.PI;
-      playAction(annie, state.t < 22 ? 'Run' : 'Kick', 0.08);
+      const hop = state.t > 12 && state.t < 18 ? Math.sin(((state.t - 12) / 6) * Math.PI) * 0.07 : 0;
+      const plantX = -0.16;
+      const plantZ = 11.24;
+      if (state.t < 12) {
+        const u = state.t / 12;
+        annie.position.set(-1.22 + u * 0.58, 0, 13.28 - u * 1.05);
+        annie.rotation.y = Math.PI - 0.38 * (1 - u);
+        playAction(annie, 'Run', 0.10);
+      } else if (state.t < 22) {
+        const u = (state.t - 12) / 10;
+        const ease = u * u * (3 - 2 * u);
+        annie.position.set(-0.64 + ease * (plantX + 0.64), hop, 12.23 + ease * (plantZ - 12.23));
+        annie.rotation.y = Math.PI - 0.14 * (1 - ease);
+        playAction(annie, 'Kick', 0);
+      } else {
+        const step = state.t > 26 ? Math.min(1, (state.t - 26) / 12) * 0.18 : 0;
+        annie.position.set(plantX, 0, plantZ - step);
+        annie.rotation.y = Math.PI;
+        playAction(annie, 'Kick', 0);
+      }
     } else if (st === 'result') {
-      annie.position.set(-0.28, 0, 11.15);
-      annie.rotation.y = state.res === 'goal' ? Math.PI * 0.82 : Math.PI;
-      playAction(annie, state.res === 'goal' ? 'Celebrate' : 'Sad', 0.12);
+      const step = Math.min(1, state.t / 12) * 0.16;
+      annie.position.set(-0.16, 0, 11.24 - step);
+      annie.rotation.y = Math.PI;
+      if (state.t < 10) playAction(annie, 'Kick', 0);
+      else playAction(annie, state.res === 'goal' ? 'Celebrate' : 'Sad', 0.12);
+      if (state.res === 'goal' && state.t > 22) {
+        const rush = Math.min(1, (state.t - 22) / 34);
+        olivia.position.set(-3.2 + rush * 2.35, 0, 12.15 - rush * 1.15);
+        olivia.rotation.y = Math.PI * 0.62;
+        playAction(olivia, rush < 0.9 ? 'Run' : 'Celebrate', 0.12);
+      }
     } else {
       annie.position.set(-0.42, 0, 12.2);
       annie.rotation.y = Math.PI;
@@ -551,33 +599,110 @@ export async function createWorld(canvas, opts) {
     }
 
     const tell = state.kp.tell || 0;
-    if (st === 'aim' || st === 'power' || st === 'announce' || st === 'joker' || st === 'title' || st === 'table' || st === 'locker') {
-      if (st !== 'title' && st !== 'table' && st !== 'locker') {
-        keeper.position.set(tell * 0.16 + Math.sin(state.t / 22) * 0.1, 0, 0.42);
-        keeper.rotation.y = tell * 0.1;
-      }
-      playAction(keeper, 'Ready');
+    if (st === 'aim' || st === 'power' || st === 'announce' || st === 'joker' || st === 'title' || st === 'table' || st === 'locker' || st === 'enter' || st === 'over') {
+      keeper.position.set(st === 'title' || st === 'table' || st === 'locker' ? 0 : tell * 0.16 + Math.sin(state.t / 22) * 0.08, 0, 0.42);
+      keeper.rotation.set(0, tell * 0.1, 0);
+      playAction(keeper, st === 'title' || st === 'table' || st === 'locker' ? 'Idle' : 'Ready');
     } else if (st === 'run' || st === 'result') {
       const start = state.kp.start || 20;
       const kd = state.kp.KD || 12;
-      const u = state.st === 'result' ? 1 : Math.max(0, Math.min(1, (state.t - start) / kd));
-      if (u <= 0) playAction(keeper, 'Ready');
-      else {
-        const dir = state.kp.mode === 'jump' ? 0 : (state.kp.dir || 0);
-        const clip = state.st === 'result' && state.res === 'save' ? 'Save' : (state.kp.high ? 'DiveHigh' : dir < 0 ? 'DiveL' : 'DiveR');
-        playAction(keeper, clip, 0.06);
-        const tx = ((state.kp.tx || 240) - 240) / GW * 7.32;
-        keeper.position.x = THREE.MathUtils.lerp(0, tx, Math.min(1, u));
-        keeper.position.y = state.kp.high ? Math.sin(Math.min(1, u) * Math.PI) * 0.42 : Math.sin(Math.min(1, u) * Math.PI) * 0.08;
-        keeper.position.z = 0.42 - Math.min(1, u) * 0.12;
-        keeper.rotation.z = dir * Math.min(1, u) * 0.72;
-        keeper.rotation.x = state.kp.high ? -0.12 * Math.min(1, u) : 0.1 * Math.min(1, u);
+      const dir = state.kp.mode === 'jump' ? 0 : (state.kp.dir || 0);
+      keeper.userData.diveDir = dir || keeper.userData.diveDir || 1;
+      const side = keeper.userData.diveDir < 0 ? 'L' : 'R';
+      if (st === 'run') {
+        const u = Math.max(0, Math.min(1, (state.t - start) / kd));
+        if (u <= 0) {
+          const split = state.t >= 22 && state.t <= 26 ? Math.sin(((state.t - 22) / 4) * Math.PI) * 0.045 : 0;
+          const bounce = split || (state.t > 16 ? Math.abs(Math.sin(state.t * 0.55)) * 0.016 : 0);
+          const step = state.t > 23 && dir ? dir * Math.min(0.28, (state.t - 23) * 0.06) : 0;
+          keeper.position.set(tell * 0.10 + step, bounce, 0.42);
+          keeper.rotation.set(0, 0, 0);
+          playAction(keeper, 'Ready');
+        } else {
+          const clip = (state.kp.mode === 'jump' || (state.kp.high && !dir)) ? 'DiveHigh' : dir < 0 ? 'DiveL' : 'DiveR';
+          playAction(keeper, clip, 0);
+          const rawX = ((state.kp.tx || 240) - 240) / GW * 7.32;
+          const side = dir || (rawX >= 0 ? 1 : -1);
+          const tx = THREE.MathUtils.clamp(side === 0 ? rawX : side * Math.max(0.85, Math.abs(rawX)), -3.15, 3.15);
+          const ease = 1 - Math.pow(1 - u, 1.35);
+          keeper.position.x = THREE.MathUtils.lerp(side * 0.12, tx, ease);
+          const peak = state.kp.high ? 0.10 : 0.035;
+          const air = u < 0.50 ? Math.sin((u / 0.50) * Math.PI) : 0;
+          keeper.position.y = air * peak;
+          keeper.position.z = 0.42 - u * 0.08;
+          keeper.rotation.y = 0;
+          keeper.rotation.x = state.kp.high ? -0.08 * u : 0.04 * u;
+          keeper.rotation.z = 0;
+          if (u >= 1) {
+            const landSide = keeper.userData.diveDir < 0 ? 'L' : 'R';
+            playAction(keeper, 'Land' + landSide, 0.06);
+            keeper.position.y = 0;
+            keeper.rotation.x = 0;
+          }
+        }
+      } else {
+        const rawX = ((state.kp.tx || 240) - 240) / GW * 7.32;
+        const diveSide = keeper.userData.diveDir || dir || 1;
+        const tx = THREE.MathUtils.clamp(diveSide * Math.max(0.85, Math.abs(rawX) || 1.4), -3.15, 3.15);
+        keeper.position.x = tx;
+        keeper.position.z = 0.34;
+        keeper.position.y = 0;
+        keeper.rotation.x = 0;
+        keeper.rotation.y = 0;
+        keeper.rotation.z = 0;
+        if (state.t < 28) playAction(keeper, 'Land' + side, 0);
+        else if (state.t < 62) playAction(keeper, 'GetUp' + side, 0.08);
+        else playAction(keeper, 'Ready', 0.12);
       }
     }
 
     updatePerson(annie, dt);
     updatePerson(keeper, dt);
     if (olivia.visible) updatePerson(olivia, dt);
+    keeper.updateMatrixWorld(true);
+    if (annie.userData.current === 'Kick') {
+      const kick = annie.userData.actions.Kick;
+      const duration = kick.getClip().duration;
+      const contact = 0.40 * duration;
+      let clipT;
+      if (st === 'run') {
+        clipT = state.t <= 12 ? 0 : state.t < 26 ? ((state.t - 12) / 14) * contact : contact + (state.t - 26) / 42;
+      } else {
+        clipT = contact + 0.05 + state.t / 42;
+      }
+      kick.time = Math.min(duration, Math.max(0, clipT));
+      kick.setEffectiveWeight(1);
+      annie.userData.mixer.update(0);
+    }
+    if ((st === 'run' || st === 'result') && String(keeper.userData.current || '').startsWith('Dive')) {
+      const dive = keeper.userData.actions[keeper.userData.current];
+      if (dive) {
+        const start = state.kp.start || 20;
+        const kd = state.kp.KD || 12;
+        const u = st === 'result' ? 1 : Math.max(0, Math.min(1, (state.t - start) / kd));
+        dive.time = u * dive.getClip().duration;
+        dive.setEffectiveWeight(1);
+        keeper.userData.mixer.update(0);
+      }
+    }
+    if (st === 'result') {
+      const current = String(keeper.userData.current || '');
+      const action = keeper.userData.actions[current];
+      if (action && (current.startsWith('Land') || current.startsWith('GetUp'))) {
+        const u = current.startsWith('Land') ? Math.min(1, state.t / 28) : Math.min(1, Math.max(0, (state.t - 28) / 34));
+        action.time = u * action.getClip().duration;
+        action.setEffectiveWeight(1);
+        keeper.userData.mixer.update(0);
+      }
+    }
+    const diveStart = state.kp.start || 20;
+    const diveKd = state.kp.KD || 12;
+    const diving = st === 'run' && state.t >= diveStart && state.t < diveStart + diveKd;
+    const diveU = diving ? Math.max(0, Math.min(1, (state.t - diveStart) / diveKd)) : 0;
+    const airborne = diving && diveU < 0.50;
+    groundKeeper(keeper, airborne);
+    if (!airborne) groundKeeper(keeper, false);
+    groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
     annieBlob.position.set(annie.position.x, 0.025, annie.position.z);
     keeperBlob.position.set(keeper.position.x, 0.025, keeper.position.z);
   }
@@ -589,25 +714,30 @@ export async function createWorld(canvas, opts) {
       const a = cam.t * 0.08;
       camera.position.set(Math.sin(a) * 0.2, portrait ? 1.35 : 1.5, portrait ? 16.6 : 15.4);
       look.set(0, portrait ? 0.55 : 1.05, 2.2);
-    } else if (state.st === 'result' && state.res === 'goal' && state.t < 48) {
+    } else if (state.st === 'result' && state.res === 'goal' && state.t < 18) {
       const side = ball.position.x >= 0 ? 1 : -1;
-      camera.position.lerp(new THREE.Vector3(side * 5.4, 1.35, 1.6), 0.06);
-      look.set(ball.position.x * 0.35, Math.max(0.7, ball.position.y * 0.7), -0.7);
+      camera.position.lerp(new THREE.Vector3(side * 3.8, portrait ? 1.22 : 1.32, 3.1), 0.12);
+      look.set(ball.position.x * 0.25, Math.max(0.55, ball.position.y * 0.65), 0.1);
     } else if (state.st === 'result' && state.res === 'goal') {
-      camera.position.lerp(new THREE.Vector3(annie.position.x + 1.55, 1.38, annie.position.z + 2.35), 0.07);
-      look.set(annie.position.x, 1.2, annie.position.z - 0.2);
+      const mate = olivia.visible ? (annie.position.x + olivia.position.x) * 0.5 : annie.position.x;
+      camera.position.lerp(new THREE.Vector3(annie.position.x + 0.35, portrait ? 1.42 : 1.46, annie.position.z - 3.85), 0.14);
+      look.set(annie.position.x - 0.05, 1.32, annie.position.z);
     } else if (state.st === 'result' && state.res === 'save') {
-      camera.position.lerp(new THREE.Vector3(keeper.position.x * 0.2 + 2.1, 1.15, 3.6), 0.06);
-      look.set(keeper.position.x, 0.8, 0.15);
+      camera.position.lerp(new THREE.Vector3(keeper.position.x + (portrait ? 2.7 : 2.35), portrait ? 1.05 : 1.02, portrait ? 4.4 : 3.15), 0.12);
+      look.set(keeper.position.x, 0.38, 0.28);
     } else if (state.st === 'result') {
       camera.position.lerp(new THREE.Vector3(1.4, 1.55, 13.6), 0.05);
       look.set(0, 1.1, 2);
-    } else if (state.st === 'run' && state.t > 30) {
-      camera.position.lerp(new THREE.Vector3(0.9, 1.32, 5.2), 0.08);
-      look.set(ball.position.x * 0.4, Math.max(0.8, ball.position.y), 0.2);
+    } else if (state.st === 'run' && state.t >= 32) {
+      const focusX = keeper.position.x * 0.62 + ball.position.x * 0.38;
+      camera.position.lerp(new THREE.Vector3(focusX + (portrait ? 2.85 : 2.35), portrait ? 1.28 : 1.22, portrait ? 6.15 : 4.55), 0.16);
+      look.set(focusX, portrait ? 0.62 : 0.72, 0.32);
+    } else if (state.st === 'run' && state.t >= 20) {
+      camera.position.lerp(new THREE.Vector3(annie.position.x + 1.55, portrait ? 0.62 : 0.74, annie.position.z + 1.15), 0.22);
+      look.set(-0.02, 0.18, 11.04);
     } else if (state.st === 'run') {
-      camera.position.lerp(new THREE.Vector3(annie.position.x + 0.95, portrait ? 1.42 : 1.4, annie.position.z + 3.35), 0.16);
-      look.set(0.0, 1.22, 0.15);
+      camera.position.lerp(new THREE.Vector3(annie.position.x + 0.35, portrait ? 1.58 : 1.48, annie.position.z + 4.55), 0.18);
+      look.set(annie.position.x * 0.2, 0.92, annie.position.z - 1.35);
     } else {
       camera.position.lerp(new THREE.Vector3(annie.position.x + 0.82, portrait ? 1.48 : 1.46, annie.position.z + 3.45), 0.1);
       look.set(0.02, 1.28, 0.2);

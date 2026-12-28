@@ -1,311 +1,123 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
-function skinnedOf(root) {
-  let mesh = null;
-  root.traverse(o => { if (!mesh && o.isSkinnedMesh) mesh = o; });
-  return mesh;
-}
-
-function findBone(root, name) {
-  const keys = [name, 'mixamorig' + name, 'mixamorig:' + name];
-  let hit = null;
-  root.traverse(o => { if (!hit && keys.includes(o.name)) hit = o; });
-  return hit;
-}
-
-function boneMap(root) {
-  const map = {};
-  root.traverse(o => { if (o.isBone) map[o.name] = o; });
-  return map;
-}
-
-function restWorldQuats(root) {
-  root.updateMatrixWorld(true);
-  const bones = boneMap(root);
-  const quats = {};
-  Object.keys(bones).forEach(name => {
-    quats[name] = new THREE.Quaternion();
-    bones[name].getWorldQuaternion(quats[name]);
-  });
-  return quats;
-}
-
-const YAW_FIX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-
-function applyRetargetPose(targetRoot, sourceRoot, sourceRest, targetRest) {
-  sourceRoot.updateMatrixWorld(true);
-  const sourceBones = boneMap(sourceRoot);
-  const order = [];
-  targetRoot.traverse(o => { if (o.isBone) order.push(o); });
-  const sAnim = new THREE.Quaternion();
-  const parentQ = new THREE.Quaternion();
-  order.forEach(bone => {
-    const src = sourceBones[bone.name];
-    if (!src || !sourceRest[bone.name] || !targetRest[bone.name]) return;
-    src.getWorldQuaternion(sAnim);
-    const delta = sAnim.clone().multiply(sourceRest[bone.name].clone().invert());
-    const deltaYaw = YAW_FIX.clone().multiply(delta).multiply(YAW_FIX.clone().invert());
-    const desired = deltaYaw.multiply(targetRest[bone.name]);
-    bone.parent.getWorldQuaternion(parentQ);
-    bone.quaternion.copy(parentQ.invert().multiply(desired));
-    bone.updateMatrixWorld(true);
-  });
-}
-
-function bakeRetargetClip(targetRoot, sourceRoot, sourceClip, name, sourceRest, targetRest) {
-  const mixer = new THREE.AnimationMixer(sourceRoot);
-  const action = mixer.clipAction(sourceClip);
-  action.play();
-  const bones = [];
-  targetRoot.traverse(o => { if (o.isBone) bones.push(o); });
-  const fps = 30;
-  const duration = sourceClip.duration;
-  const frames = Math.max(2, Math.round(duration * fps) + 1);
-  const times = [];
-  const values = bones.map(() => []);
-  for (let i = 0; i < frames; i++) {
-    const t = (i / (frames - 1)) * duration;
-    mixer.setTime(Math.min(t, Math.max(0, duration - 1e-4)));
-    applyRetargetPose(targetRoot, sourceRoot, sourceRest, targetRest);
-    times.push(t);
-    bones.forEach((b, bi) => values[bi].push(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w));
-  }
-  mixer.stopAllAction();
-  mixer.uncacheRoot(sourceRoot);
-  const tracks = bones.map((b, bi) => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, values[bi]));
-  return new THREE.AnimationClip(name, duration, tracks);
-}
+const OUTFIELD_HEIGHT = 1.68;
+const KEEPER_HEIGHT = 1.76;
 
 function kitFor(role, loadout, keeper) {
   const boots = {
-    original: [28, 28, 32],
+    original: [22, 22, 26],
     lime: [150, 220, 48],
     t90gold: [214, 172, 46],
     pink: [232, 96, 154]
-  }[loadout.boots] || [28, 28, 32];
+  }[loadout.boots] || [22, 22, 26];
   if (role === 'annie') {
     const home = loadout.kit !== 'away';
     return {
-      shirt: home ? [196, 16, 38] : [22, 62, 158],
-      shorts: home ? [244, 244, 248] : [16, 24, 62],
-      socks: home ? [196, 16, 38] : [22, 62, 158],
-      hair: [232, 204, 118],
+      shirt: home ? [196, 18, 42] : [22, 62, 158],
+      shorts: home ? [236, 236, 240] : [16, 24, 62],
+      socks: home ? [196, 18, 42] : [22, 62, 158],
+      hair: home ? [214, 176, 92] : [214, 176, 92],
       boots,
       gloves: null,
-      number: home ? [255, 255, 255] : [255, 255, 255]
+      number: true,
+      band: home ? [244, 244, 248] : [214, 176, 92]
     };
   }
   if (role === 'olivia') {
-    return { shirt: [236, 112, 42], shorts: [36, 38, 46], socks: [236, 112, 42], hair: [92, 54, 32], boots: [36, 36, 40], gloves: null, number: null };
+    return { shirt: [255, 86, 8], shorts: [232, 72, 6], socks: [255, 96, 12], hair: [78, 46, 28], boots: [28, 28, 32], gloves: null, number: false, band: [255, 110, 24] };
   }
-  const col = keeper === 'hannah' ? [232, 176, 28] : keeper === 'mia' ? [36, 92, 210] : [18, 148, 78];
-  return { shirt: col, shorts: [18, 20, 26], socks: col, hair: [42, 28, 22], boots: [16, 16, 18], gloves: [244, 244, 248], number: null };
+  const col = keeper === 'hannah' ? [214, 164, 28] : keeper === 'mia' ? [32, 84, 196] : [16, 132, 72];
+  return { shirt: col, shorts: [18, 20, 26], socks: col, hair: [36, 24, 20], boots: [16, 16, 18], gloves: [236, 236, 240], number: false, band: col };
 }
 
-function imagePixels(img) {
-  const c = document.createElement('canvas');
-  c.width = img.width; c.height = img.height;
-  const x = c.getContext('2d');
-  x.drawImage(img, 0, 0);
-  return x.getImageData(0, 0, c.width, c.height);
-}
+function rgb(c) { return new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255); }
 
-function samplePx(data, u, v) {
-  const w = data.width, h = data.height;
-  const x = Math.min(w - 1, Math.max(0, Math.floor(u * w)));
-  const y = Math.min(h - 1, Math.max(0, Math.floor(v * h)));
-  const i = (y * w + x) * 4;
-  return [data.data[i], data.data[i + 1], data.data[i + 2]];
-}
-
-function isHairPx(r, g, b) {
-  return r < 120 && g < 92 && b < 78 && r >= g - 2 && r - b > 12 && r + g + b < 270;
-}
-function isSkinPx(r, g, b) { return r > 70 && r > g + 8 && r > b + 18 && g > b - 10 && b < 160; }
-function isClothPx(r, g, b) { return r > 145 && g > 115 && b < 145 && r > b + 35 && g > b + 20; }
-function isShoePx(r, g, b) { return r > 150 && g > 150 && b > 150; }
-
-function reshapeSource(root) {
-  root.traverse(mesh => {
-    if (!mesh.isSkinnedMesh) return;
-    mesh.geometry = mesh.geometry.clone();
-    const img = mesh.material && mesh.material.map && mesh.material.map.image;
-    if (!img) return;
-    const data = imagePixels(img);
-    const pos = mesh.geometry.attributes.position;
-    const uv = mesh.geometry.attributes.uv;
-    let flip = false, best = -1;
-    for (const tryFlip of [false, true]) {
-      let hits = 0;
-      for (let i = 0; i < pos.count; i += 3) {
-        if (pos.getY(i) < 1.45) continue;
-        const v = tryFlip ? 1 - uv.getY(i) : uv.getY(i);
-        const [r, g, b] = samplePx(data, uv.getX(i), v);
-        if (isHairPx(r, g, b)) hits++;
+function kitMaterial(source, kit, cuts) {
+  const mat = source.clone();
+  mat.roughness = 0.62;
+  mat.metalness = 0.02;
+  mat.normalMap = null;
+  mat.roughnessMap = null;
+  mat.metalnessMap = null;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uShirt = { value: rgb(kit.shirt) };
+    shader.uniforms.uShorts = { value: rgb(kit.shorts) };
+    shader.uniforms.uSocks = { value: rgb(kit.socks) };
+    shader.uniforms.uBoots = { value: rgb(kit.boots) };
+    shader.uniforms.uHair = { value: rgb(kit.hair) };
+    shader.uniforms.uSkin = { value: new THREE.Color(0.30, 0.145, 0.075) };
+    shader.uniforms.uGlove = { value: kit.gloves ? rgb(kit.gloves) : new THREE.Color(0.30, 0.145, 0.075) };
+    shader.uniforms.uKnee = { value: cuts.knee };
+    shader.uniforms.uHem = { value: cuts.hem };
+    shader.uniforms.uWaist = { value: cuts.waist };
+    shader.uniforms.uAnkle = { value: cuts.ankle };
+    shader.uniforms.uHairY = { value: cuts.hairY };
+    shader.uniforms.uNeck = { value: cuts.neck };
+    shader.uniforms.uSleeve = { value: kit.gloves ? 1 : 0 };
+    mat.userData.cuts = cuts;
+    mat.userData.shader = shader;
+    shader.vertexShader = 'varying float vBindX; varying float vBindY; varying float vBindZ;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vBindX = position.x; vBindY = position.y; vBindZ = position.z;`
+    );
+    const bootLit = kit.boots.map(v => (v / 255).toFixed(4)).join(', ');
+    shader.fragmentShader = [
+      'uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uHair; uniform vec3 uSkin; uniform vec3 uGlove;',
+      'uniform float uKnee; uniform float uHem; uniform float uWaist; uniform float uAnkle; uniform float uHairY; uniform float uNeck; uniform float uSleeve;',
+      'varying float vBindX; varying float vBindY; varying float vBindZ;',
+      shader.fragmentShader
+    ].join('\n').replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 src = diffuseColor.rgb;
+      float lum = dot(src, vec3(0.2126, 0.7152, 0.0722));
+      vec3 srgb = pow(max(src, vec3(0.0)), vec3(0.4545));
+      bool coralPx = srgb.r > 0.38 && srgb.g > 0.08 && srgb.r > srgb.g + 0.10 && srgb.r > srgb.b + 0.12;
+      bool handPx = abs(vBindX) > 0.33 && vBindY > 0.72 && vBindY < 1.02;
+      bool armPx = abs(vBindX) > 0.22 && vBindY > 0.72 && vBindY < 1.42;
+      bool shortSleevePx = abs(vBindX) > 0.15 && abs(vBindX) < 0.34 && vBindY > 1.17 && vBindY < 1.38;
+      bool longSleevePx = uSleeve > 0.5 && abs(vBindX) > 0.15 && vBindY > 0.98 && vBindY < 1.38;
+      bool strapPx = coralPx && vBindY > 1.30 && vBindY < uHairY && abs(vBindX) < 0.16;
+      float shade = 0.96;
+      float skinShade = clamp(0.92 + lum * 0.10, 0.84, 1.04);
+      if (vBindY < uAnkle) {
+        float sole = vBindY < 0.035 ? 0.55 : 1.0;
+        diffuseColor.rgb = vec3(${bootLit}) * 0.46 * sole;
+      } else if (vBindY >= uHairY) {
+        diffuseColor.rgb = src;
+      } else if (uSleeve > 0.5 && handPx) {
+        diffuseColor.rgb = uGlove * skinShade;
+      } else if (shortSleevePx || longSleevePx || strapPx) {
+        diffuseColor.rgb = uShirt * shade;
+      } else if (armPx) {
+        diffuseColor.rgb = uSkin * skinShade;
+      } else if (vBindY >= uNeck) {
+        diffuseColor.rgb = src;
+      } else if (vBindY >= uWaist - 0.015) {
+        diffuseColor.rgb = uShirt * shade;
+      } else if (vBindY >= uHem) {
+        diffuseColor.rgb = uShorts * shade;
+      } else if (vBindY >= uKnee) {
+        diffuseColor.rgb = uSkin * skinShade;
+      } else {
+        float pad = (vBindY > uAnkle + 0.05 && vBindY < uKnee - 0.04 && vBindZ > 0.005) ? 0.88 : 1.0;
+        float band = (vBindY > uKnee - 0.045) ? 0.82 : 1.0;
+        diffuseColor.rgb = uSocks * shade * pad * band;
       }
-      if (hits > best) { best = hits; flip = tryFlip; }
-    }
-    mesh.userData.uvFlip = flip;
-    let moved = 0;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const v = flip ? 1 - uv.getY(i) : uv.getY(i);
-      const [r, g, b] = samplePx(data, uv.getX(i), v);
-      const hx = 0, hy = 1.50, hz = 0.01;
-      const hd = Math.hypot(x - hx, y - hy, z - hz);
-      if (y > 1.42 && hd > 0.112 && (Math.abs(x) > 0.1 || z < -0.02)) {
-        const dx = x - hx, dy = y - hy, dz = z - hz;
-        const len = hd || 1;
-        const pull = Math.min(1, 0.108 / len);
-        pos.setXYZ(i, hx + dx * pull, hy + dy * pull * 0.96, hz + dz * pull);
-        moved++;
-      }
-    }
-    pos.needsUpdate = true;
-    mesh.geometry.computeVertexNormals();
-  });
-}
-
-function bakeKitTexture(mesh, img, kit) {
-  const src = imagePixels(img);
-  const w = src.width, h = src.height;
-  const heightAt = new Float32Array(w * h);
-  heightAt.fill(-1);
-  const pos = mesh.geometry.attributes.position;
-  const uv = mesh.geometry.attributes.uv;
-  const index = mesh.geometry.index;
-  const triCount = index ? index.count / 3 : pos.count / 3;
-  const mark = (ia, ib, ic) => {
-    const flip = !!mesh.userData.uvFlip;
-    const pts = [ia, ib, ic].map(i => ({
-      x: uv.getX(i) * w,
-      y: (flip ? 1 - uv.getY(i) : uv.getY(i)) * h,
-      h: pos.getY(i)
-    }));
-    const minX = Math.max(0, Math.floor(Math.min(pts[0].x, pts[1].x, pts[2].x)));
-    const maxX = Math.min(w - 1, Math.ceil(Math.max(pts[0].x, pts[1].x, pts[2].x)));
-    const minY = Math.max(0, Math.floor(Math.min(pts[0].y, pts[1].y, pts[2].y)));
-    const maxY = Math.min(h - 1, Math.ceil(Math.max(pts[0].y, pts[1].y, pts[2].y)));
-    const area = (pts[1].x - pts[0].x) * (pts[2].y - pts[0].y) - (pts[2].x - pts[0].x) * (pts[1].y - pts[0].y);
-    if (Math.abs(area) < 1e-4) return;
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        const w0 = ((pts[1].x - x) * (pts[2].y - y) - (pts[2].x - x) * (pts[1].y - y)) / area;
-        const w1 = ((pts[2].x - x) * (pts[0].y - y) - (pts[0].x - x) * (pts[2].y - y)) / area;
-        const w2 = 1 - w0 - w1;
-        if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
-        heightAt[y * w + x] = w0 * pts[0].h + w1 * pts[1].h + w2 * pts[2].h;
-      }
-    }
+    `);
   };
-  for (let t = 0; t < triCount; t++) {
-    const ia = index ? index.getX(t * 3) : t * 3;
-    const ib = index ? index.getX(t * 3 + 1) : t * 3 + 1;
-    const ic = index ? index.getX(t * 3 + 2) : t * 3 + 2;
-    mark(ia, ib, ic);
-  }
-
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  const out = ctx.createImageData(w, h);
-  const a = src.data, b = out.data;
-  for (let p = 0, i = 0; p < w * h; p++, i += 4) {
-    const r = a[i], g = a[i + 1], bl = a[i + 2];
-    const y = heightAt[p];
-    let col = null;
-    if (y > 1.43 && !isSkinPx(r, g, bl)) col = kit.hair;
-    else if (isHairPx(r, g, bl) && (y < 0 || y > 1.34)) col = kit.hair;
-    else if (isSkinPx(r, g, bl) && y > 1.0 && y < 1.22) col = kit.shirt;
-    else if (isClothPx(r, g, bl)) {
-      if (y >= 1.0) col = kit.shirt;
-      else if (y >= 0.5) col = kit.shorts;
-      else if (y >= 0.08) col = kit.socks;
-      else if (y >= 0) col = kit.boots;
-      else col = kit.socks;
-    } else if (isShoePx(r, g, bl) && (y < 0 || y < 0.16)) col = kit.boots;
-    if (col) {
-      const shade = 0.72 + (r + g + bl) / 900;
-      b[i] = Math.min(255, col[0] * shade);
-      b[i + 1] = Math.min(255, col[1] * shade);
-      b[i + 2] = Math.min(255, col[2] * shade);
-    } else {
-      b[i] = r; b[i + 1] = g; b[i + 2] = bl;
-    }
-    b[i + 3] = 255;
-  }
-  ctx.putImageData(out, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = false;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
+  mat.customProgramCacheKey = () => 'kit15-' + kit.shirt.join(',') + '-' + kit.boots.join(',') + '-' + kit.hair.join(',') + '-' + (kit.gloves ? 'gk' : 'out');
+  return mat;
 }
 
-function addKitShell(bones, kit, keeper) {
-  const shirt = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit.shirt[0] / 255, kit.shirt[1] / 255, kit.shirt[2] / 255), roughness: 0.62 });
-  const shorts = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit.shorts[0] / 255, kit.shorts[1] / 255, kit.shorts[2] / 255), roughness: 0.66 });
-  const socks = new THREE.MeshStandardMaterial({ color: new THREE.Color(kit.socks[0] / 255, kit.socks[1] / 255, kit.socks[2] / 255), roughness: 0.7 });
-  if (bones.Spine2) {
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(keeper ? 16.6 : 15.6, keeper ? 16.0 : 15.2, keeper ? 40 : 36, 18), shirt);
-    torso.position.set(0, keeper ? -6 : -7, 1.0);
-    const hem = new THREE.Mesh(new THREE.CylinderGeometry(keeper ? 16.2 : 15.4, keeper ? 16.2 : 15.4, 1.8, 18), new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.55 }));
-    hem.position.set(0, keeper ? -25 : -24, 1.0);
-    bones.Spine2.add(hem);
-    torso.castShadow = true;
-    bones.Spine2.add(torso);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(7.2, 1.3, 8, 16), new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.5 }));
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, keeper ? 14 : 12, 1.2);
-    bones.Spine2.add(collar);
-  }
-  const sleeveLen = keeper ? 22 : 12;
-  [['LeftArm', 1], ['RightArm', -1]].forEach(([name]) => {
-    if (!bones[name]) return;
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 4.8, sleeveLen, 10), shirt);
-    sleeve.position.set(0, sleeveLen * 0.42, 0);
-    sleeve.castShadow = true;
-    bones[name].add(sleeve);
-  });
-  if (bones.Hips) {
-      const pant = new THREE.Mesh(new THREE.CylinderGeometry(15.4, 14.2, 14, 16), shorts);
-    pant.position.set(0, -1, 0.4);
-    pant.castShadow = true;
-    bones.Hips.add(pant);
-    [-1, 1].forEach(side => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.8, 12, 10), shorts);
-      leg.position.set(side * 7.2, -10, 0.4);
-      bones.Hips.add(leg);
-    });
-  }
-  [['LeftUpLeg', 1], ['RightUpLeg', -1]].forEach(([leg]) => {
-    if (!bones[leg]) return;
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 7.2, 28, 12), shorts);
-    thigh.position.set(0, 16, 0);
-    thigh.castShadow = true;
-    bones[leg].add(thigh);
-  });
-  [['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot']].forEach(([leg]) => {
-    if (!bones[leg]) return;
-    const sock = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 7.6, 32, 12), socks);
-    sock.position.set(0, 15, 0);
-    sock.castShadow = true;
-    bones[leg].add(sock);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 5.3, 2.2, 10), new THREE.MeshStandardMaterial({ color: 0xf7f7f8, roughness: 0.55 }));
-    band.position.set(0, 28, 0);
-    bones[leg].add(band);
-  });
-}
-
-function numberTexture(fill) {
+function numberTexture() {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const x = c.getContext('2d');
   x.clearRect(0, 0, 128, 128);
-  x.fillStyle = fill || '#ffffff';
+  x.fillStyle = '#ffffff';
   x.font = 'bold 96px Arial';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
@@ -315,16 +127,94 @@ function numberTexture(fill) {
   return tex;
 }
 
-function captureRest(root) {
-  const rest = {};
-  root.traverse(o => { if (o.isBone) rest[o.name] = { q: o.quaternion.clone(), p: o.position.clone() }; });
-  return rest;
+function localPerMeter(bone) {
+  const s = new THREE.Vector3();
+  bone.getWorldScale(s);
+  return 1 / Math.max(0.0001, s.x);
 }
 
-function applyEuler(bone, rest, x, y, z) {
-  if (!bone || !rest[bone.name]) return;
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
-  bone.quaternion.copy(rest[bone.name].q).multiply(q);
+function fingerDirection(root, hand, fallback) {
+  let mesh = null;
+  root.traverse(o => { if (!mesh && o.isSkinnedMesh) mesh = o; });
+  if (!mesh || !mesh.skeleton) return fallback;
+  const boneIndex = mesh.skeleton.bones.indexOf(hand);
+  if (boneIndex < 0) return fallback;
+  const pos = mesh.geometry.attributes.position;
+  const idx = mesh.geometry.attributes.skinIndex;
+  const wt = mesh.geometry.attributes.skinWeight;
+  if (!idx || !wt) return fallback;
+  mesh.updateMatrixWorld(true);
+  hand.updateMatrixWorld(true);
+  const handW = hand.getWorldPosition(new THREE.Vector3());
+  const pts = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 2) {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (idx.getComponent(i, k) === boneIndex) w += wt.getComponent(i, k);
+    if (w < 0.45) continue;
+    v.fromBufferAttribute(pos, i);
+    mesh.localToWorld(v);
+    pts.push(v.clone());
+  }
+  if (pts.length < 8) return fallback;
+  pts.sort((a, b) => b.distanceToSquared(handW) - a.distanceToSquared(handW));
+  const tip = new THREE.Vector3();
+  const take = Math.max(6, Math.floor(pts.length * 0.18));
+  for (let i = 0; i < take; i++) tip.add(pts[i]);
+  tip.multiplyScalar(1 / take);
+  const dir = tip.sub(handW);
+  return dir.lengthSq() > 1e-6 ? dir.normalize() : fallback;
+}
+
+function addKitPieces(root, bones, kit, quality, numberMap) {
+  root.updateMatrixWorld(true);
+  if (kit.number && bones.Spine) {
+    const u = localPerMeter(bones.Spine);
+    const badge = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.13 * u, 0.16 * u),
+      new THREE.MeshBasicMaterial({ map: numberMap, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    badge.position.set(0, -0.02 * u, -0.12 * u);
+    badge.rotation.y = Math.PI;
+    bones.Spine.add(badge);
+  }
+
+  if (kit.gloves) {
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.5 });
+    [['LeftHand', 'LeftForeArm'], ['RightHand', 'RightForeArm']].forEach(([handName, armName]) => {
+      if (!bones[handName] || !bones[armName]) return;
+      const hand = bones[handName];
+      const u = localPerMeter(hand);
+      const handW = hand.getWorldPosition(new THREE.Vector3());
+      const armW = bones[armName].getWorldPosition(new THREE.Vector3());
+      const alongW = fingerDirection(root, hand, handW.clone().sub(armW).normalize());
+      const along = hand.worldToLocal(handW.clone().add(alongW)).sub(hand.worldToLocal(handW.clone())).normalize();
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034 * u, 0.038 * u, 0.046 * u, 12), cuffMat);
+      cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along);
+      cuff.position.copy(along).multiplyScalar(-0.004 * u);
+      cuff.castShadow = quality !== 'low';
+      hand.add(cuff);
+    });
+  }
+
+  if (bones.Head) {
+    const u = localPerMeter(bones.Head);
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.078 * u, 0.008 * u, 8, 20),
+      new THREE.MeshStandardMaterial({ color: rgb(kit.band), roughness: 0.55 })
+    );
+    band.rotation.x = Math.PI / 2.05;
+    band.position.set(0, 0.144 * u, 0.022 * u);
+    bones.Head.add(band);
+  }
+}
+
+function captureRest(root) {
+  const rest = {};
+  root.traverse(o => {
+    if (o.isBone) rest[o.name] = { q: o.quaternion.clone(), p: o.position.clone(), s: o.scale.clone() };
+  });
+  return rest;
 }
 
 function resetPose(root, rest) {
@@ -332,8 +222,14 @@ function resetPose(root, rest) {
     if (o.isBone && rest[o.name]) {
       o.quaternion.copy(rest[o.name].q);
       o.position.copy(rest[o.name].p);
+      o.scale.copy(rest[o.name].s);
     }
   });
+}
+
+function applyEuler(bone, rest, x, y, z) {
+  if (!bone || !rest[bone.name]) return;
+  bone.quaternion.copy(rest[bone.name].q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ')));
 }
 
 function bakeClip(root, rest, name, duration, poseAt) {
@@ -343,243 +239,383 @@ function bakeClip(root, rest, name, duration, poseAt) {
   const frames = Math.max(2, Math.round(duration * fps) + 1);
   const times = [];
   const quats = bones.map(() => []);
-  const hips = bones.find(b => /Hips$/.test(b.name));
-  const hipPos = [];
+  const positions = bones.map(() => []);
+  const scales = bones.map(() => []);
   for (let i = 0; i < frames; i++) {
     const t = (i / (frames - 1)) * duration;
     resetPose(root, rest);
     poseAt(t / duration, t);
+    root.updateMatrixWorld(true);
     times.push(t);
-    bones.forEach((b, bi) => quats[bi].push(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w));
-    if (hips) hipPos.push(hips.position.x, hips.position.y, hips.position.z);
+    bones.forEach((b, bi) => {
+      quats[bi].push(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+      positions[bi].push(b.position.x, b.position.y, b.position.z);
+      scales[bi].push(b.scale.x, b.scale.y, b.scale.z);
+    });
   }
   resetPose(root, rest);
-  const tracks = bones.map((b, bi) => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, quats[bi]));
-  if (hips) tracks.push(new THREE.VectorKeyframeTrack(hips.name + '.position', times, hipPos));
+  const tracks = [];
+  bones.forEach((b, bi) => {
+    tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, quats[bi]));
+    tracks.push(new THREE.VectorKeyframeTrack(b.name + '.position', times, positions[bi]));
+    tracks.push(new THREE.VectorKeyframeTrack(b.name + '.scale', times, scales[bi]));
+  });
   return new THREE.AnimationClip(name, duration, tracks);
 }
 
-function sampleClip(root, clip, time) {
-  const mixer = new THREE.AnimationMixer(root);
-  const action = mixer.clipAction(clip);
-  action.play();
-  mixer.setTime(time);
-  root.updateMatrixWorld(true);
-  mixer.stopAllAction();
-  mixer.uncacheRoot(root);
+function poseIdle(bones, rest, t) {
+  const breath = Math.sin(t * 2.1) * 0.012;
+  applyEuler(bones.Spine, rest, 0.03 + breath, 0, 0);
+  applyEuler(bones.LeftArm, rest, 0.06, 0.04, -0.42);
+  applyEuler(bones.RightArm, rest, 0.06, -0.04, 0.42);
+  applyEuler(bones.LeftForeArm, rest, 0.18, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.18, 0, 0);
+  applyEuler(bones.Head, rest, 0.02, 0, 0);
 }
 
 function poseReady(bones, rest, keeper, t) {
-  const bounce = Math.sin(t * 5.2) * (keeper ? 0.025 : 0.01);
-  const crouch = keeper ? 0.42 : 0.12;
-  if (bones.Hips) bones.Hips.position.y = rest[bones.Hips.name].p.y - crouch * 0.05 + bounce;
-  applyEuler(bones.LeftUpLeg, rest, crouch, 0.05, 0.03);
-  applyEuler(bones.RightUpLeg, rest, crouch, -0.05, -0.03);
-  applyEuler(bones.LeftLeg, rest, -crouch * 1.2, 0, 0);
-  applyEuler(bones.RightLeg, rest, -crouch * 1.2, 0, 0);
-  applyEuler(bones.Spine, rest, keeper ? 0.18 : 0.06, 0, 0);
-  applyEuler(bones.Spine1, rest, keeper ? 0.08 : 0.02, 0, 0);
-  if (keeper) {
-    applyEuler(bones.LeftArm, rest, 1.18, 0.12, 0.12);
-    applyEuler(bones.RightArm, rest, 1.18, -0.12, -0.12);
-    applyEuler(bones.LeftForeArm, rest, 0.55, 0.35, 0);
-    applyEuler(bones.RightForeArm, rest, 0.55, -0.35, 0);
-  } else {
-    applyEuler(bones.LeftArm, rest, 1.28, 0.02, 0.08);
-    applyEuler(bones.RightArm, rest, 1.28, -0.02, -0.08);
-    applyEuler(bones.LeftForeArm, rest, 0.12, 0.08, 0);
-    applyEuler(bones.RightForeArm, rest, 0.12, -0.08, 0);
+  if (!keeper) {
+    poseIdle(bones, rest, t);
+    return;
   }
+  const bounce = Math.sin(t * 6.2) * 0.45;
+  if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 16 + bounce;
+  applyEuler(bones.Hips, rest, 0.10, 0, 0);
+  applyEuler(bones.LeftUpLeg, rest, -0.48, 0.12, -0.22);
+  applyEuler(bones.RightUpLeg, rest, -0.48, -0.12, 0.22);
+  applyEuler(bones.LeftLeg, rest, 0.98, 0, 0);
+  applyEuler(bones.RightLeg, rest, 0.98, 0, 0);
+  applyEuler(bones.LeftFoot, rest, -0.18, 0.10, 0);
+  applyEuler(bones.RightFoot, rest, -0.18, -0.10, 0);
+  applyEuler(bones.Spine02, rest, 0.24, 0, 0);
+  applyEuler(bones.Spine, rest, 0.08, 0, 0);
+  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.06);
+  applyEuler(bones.RightShoulder, rest, 0, 0, 0.06);
+  // Hands stay open and forward, ready to push, rather than clasped at the waist.
+  applyEuler(bones.LeftArm, rest, 1.12, 0.04, -0.18);
+  applyEuler(bones.RightArm, rest, 1.12, -0.04, 0.18);
+  applyEuler(bones.LeftForeArm, rest, 0.24, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.24, 0, 0);
+  applyEuler(bones.Head, rest, -0.08, 0, 0);
 }
 
-function poseKick(bones, rest, u) {
-  const back = u < 0.34 ? u / 0.34 : u < 0.52 ? 1 - (u - 0.34) / 0.18 : 0;
-  const strike = u < 0.34 ? 0 : Math.min(1, (u - 0.34) / 0.18);
-  const follow = u < 0.52 ? 0 : Math.min(1, (u - 0.52) / 0.48);
-  if (bones.Hips) bones.Hips.position.y = rest[bones.Hips.name].p.y - 0.02;
-  applyEuler(bones.Hips, rest, 0.04, -0.22 * strike, 0.05 * strike);
-  applyEuler(bones.Spine, rest, 0.12 + 0.1 * strike, -0.16 * strike, 0);
-  applyEuler(bones.LeftUpLeg, rest, 0.22, 0.04, 0.04);
-  applyEuler(bones.LeftLeg, rest, -0.28, 0, 0);
-  applyEuler(bones.RightUpLeg, rest, -1.05 * back + 1.15 * strike + 0.55 * follow, 0.04, -0.06);
-  applyEuler(bones.RightLeg, rest, -1.15 * back + 0.08 * strike - 0.2 * follow, 0, 0);
-  applyEuler(bones.RightFoot, rest, 0.35 * strike, 0, 0);
-  applyEuler(bones.LeftArm, rest, 1.2, 0.12, 0.18);
-  applyEuler(bones.RightArm, rest, 0.95, -0.08, -0.12);
-  applyEuler(bones.LeftForeArm, rest, -0.55, 0, 0);
-  applyEuler(bones.RightForeArm, rest, -0.45, 0, 0);
+function smooth01(t) {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+function mix(a, b, t) { return a + (b - a) * t; }
+
+function poseKick(bones, rest, t) {
+  // Contact is locked at u=0.40, the frame the ball leaves. The plant foot stays
+  // beside the ball. The kicking foot comes from behind, laces into the rear of
+  // the ball, then follows through after the ball has gone.
+  const hop = t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0;
+  const plant = smooth01((t - 0.14) / 0.12);
+  // Drive finishes at u=0.40, the frame the ball leaves. The swing stays in the
+  // backswing until the last frames so the boot meets the ball as it goes.
+  const back = t < 0.32 ? smooth01((t - 0.16) / 0.14) : (t < 0.40 ? 1 - smooth01((t - 0.32) / 0.08) : 0);
+  const drive = t < 0.355 ? 0 : (t < 0.40 ? smooth01((t - 0.355) / 0.045) : 1);
+  const follow = t < 0.40 ? 0 : smooth01((t - 0.40) / 0.18);
+  const land = t < 0.70 ? 0 : smooth01((t - 0.70) / 0.18);
+  const settle = t < 0.84 ? 0 : smooth01((t - 0.84) / 0.16);
+  const held = 1 - settle;
+  const contact = drive * (1 - follow) * held;
+  const through = follow * (1 - land) * held;
+
+  if (bones.Hips && rest.Hips) {
+    bones.Hips.position.y = rest.Hips.p.y - 7.0 * plant * held + 7.2 * hop;
+  }
+
+  // Planted left foot stays beside the ball, level with it, knee flexed onto the turf.
+  applyEuler(bones.LeftUpLeg, rest, mix(-0.08, -0.72, plant) * held - 1.25 * hop, 0.08 * plant, 0.04 * plant);
+  applyEuler(bones.LeftLeg, rest, mix(0.12, 0.46, plant) * held + 1.65 * hop, 0, 0);
+  applyEuler(bones.LeftFoot, rest, mix(-0.04, -0.02, plant) * held - 0.30 * hop, 0.06 * plant, 0);
+
+  // Contact at u=0.40: knee still flexed, boot meeting the rear of the ball.
+  // The previous contact angles stopped short, and a deeper swing went through the crown.
+  const thigh = mix(mix(0.06, 0.52, back), -0.580, drive);
+  const knee = mix(mix(0.18, 1.12, back), 0.76, drive);
+  const ankle = mix(mix(-0.10, -0.28, back), -0.17, drive);
+  const swingThigh = mix(thigh, -1.05, follow);
+  const swingKnee = mix(knee, 0.22, follow);
+  const swingAnkle = mix(ankle, -0.32, follow);
+  applyEuler(bones.RightUpLeg, rest, mix(swingThigh, -0.12, land) * held, -0.05 * drive, 0.05 * drive);
+  applyEuler(bones.RightLeg, rest, mix(swingKnee, 0.18, land) * held, 0, 0);
+  applyEuler(bones.RightFoot, rest, mix(swingAnkle, -0.08, land) * held, 0, 0);
+
+  applyEuler(bones.Hips, rest, 0.06 * plant * held + 0.08 * contact + 0.10 * through, 0.05 * contact + 0.10 * through, -0.02 * contact);
+  applyEuler(bones.Spine02, rest, 0.08 * plant * held + 0.12 * contact + 0.10 * through, 0.04 * contact, 0);
+  applyEuler(bones.Spine, rest, 0.03 * plant * held + 0.04 * contact, 0.03 * contact, 0);
+  applyEuler(bones.LeftArm, rest, (0.16 * plant + 1.02 * contact + 0.40 * through) * held, 0.08, -0.30 - 0.26 * contact);
+  applyEuler(bones.RightArm, rest, (-0.70 * back - 0.30 * contact - 0.36 * through) * held, 0, 0.28 + 0.14 * back);
+  applyEuler(bones.LeftForeArm, rest, 0.16 + 0.08 * contact, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.16 + 0.20 * back, 0, 0);
+  applyEuler(bones.Head, rest, 0.16 * plant * held + 0.04 * contact, 0.02 * contact, 0);
 }
 
 function poseCelebrate(bones, rest, u) {
-  const hop = Math.abs(Math.sin(u * Math.PI * 2));
-  if (bones.Hips) bones.Hips.position.y = rest[bones.Hips.name].p.y + hop * 0.07;
-  applyEuler(bones.LeftArm, rest, -1.55, 0.08, 0.25);
-  applyEuler(bones.RightArm, rest, -1.55, -0.08, -0.25);
-  applyEuler(bones.LeftForeArm, rest, -0.2, 0, 0);
-  applyEuler(bones.RightForeArm, rest, -0.2, 0, 0);
-  applyEuler(bones.Spine, rest, -0.1, Math.sin(u * Math.PI * 2) * 0.14, 0);
-  applyEuler(bones.Head, rest, -0.12, 0, 0);
-  applyEuler(bones.LeftUpLeg, rest, 0.1, 0, 0);
-  applyEuler(bones.RightUpLeg, rest, 0.1, 0, 0);
+  const rise = smooth01(Math.min(1, u * 2.4));
+  const pump = Math.max(0, Math.sin(Math.min(1, u) * Math.PI * 3.0));
+  if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 1.4 + 1.6 * pump;
+  applyEuler(bones.Hips, rest, -0.04 * rise, 0.04 * rise, 0);
+  applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
+  applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
+  applyEuler(bones.Head, rest, -0.16 * rise, 0.04 * rise, 0);
+  // Right fist pumps overhead. Left arm stays out as the counterbalance. Feet stay planted.
+  applyEuler(bones.LeftShoulder, rest, 0, 0, -0.08 * rise);
+  applyEuler(bones.RightShoulder, rest, 0, 0, 0.10 * rise);
+  applyEuler(bones.LeftArm, rest, 0.10 * rise, 0.08 * rise, 1.28 * rise);
+  applyEuler(bones.RightArm, rest, (2.85 + 0.18 * pump) * rise, 0.12 * rise, 0.08 * rise);
+  applyEuler(bones.LeftForeArm, rest, 0.18 * rise, 0, 0);
+  applyEuler(bones.RightForeArm, rest, (0.12 + 0.22 * pump) * rise, 0, 0);
+  applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
+  applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
+  applyEuler(bones.LeftLeg, rest, 0.14 + 0.05 * pump, 0, 0);
+  applyEuler(bones.RightLeg, rest, 0.12 + 0.04 * pump, 0, 0);
+  applyEuler(bones.LeftFoot, rest, -0.03, 0.04, 0);
+  applyEuler(bones.RightFoot, rest, -0.03, -0.04, 0);
 }
 
 function poseSad(bones, rest) {
-  applyEuler(bones.Spine, rest, 0.32, 0, 0);
-  applyEuler(bones.Neck, rest, 0.2, 0, 0);
-  applyEuler(bones.Head, rest, 0.16, 0, 0);
-  applyEuler(bones.LeftArm, rest, 0.2, 0, 0.08);
-  applyEuler(bones.RightArm, rest, 0.2, 0, -0.08);
+  applyEuler(bones.Spine02, rest, 0.22, 0, 0);
+  applyEuler(bones.Head, rest, 0.38, 0, 0);
+  applyEuler(bones.LeftArm, rest, 0.10, 0, -0.70);
+  applyEuler(bones.RightArm, rest, 0.10, 0, 0.70);
+  applyEuler(bones.LeftForeArm, rest, 0.28, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.28, 0, 0);
 }
 
 function poseDive(bones, rest, u, dir, high) {
-  const k = Math.min(1, u * 1.15);
-  const reach = Math.sin(Math.min(1, u) * Math.PI * 0.5);
-  if (bones.Hips) bones.Hips.position.y = rest[bones.Hips.name].p.y - 0.04 * k;
-  applyEuler(bones.Hips, rest, high ? -0.15 : 0.2, dir * 0.15 * k, dir * 0.55 * k);
-  applyEuler(bones.Spine, rest, high ? -0.18 : 0.16, dir * 0.1, dir * 0.2 * k);
-    applyEuler(bones.LeftArm, rest, high ? -1.8 * reach : 0.2, 0.1, -1.15 * reach);
-    applyEuler(bones.RightArm, rest, high ? -1.8 * reach : 0.2, -0.1, 1.15 * reach);
-  applyEuler(bones.LeftForeArm, rest, -0.1, 0, 0);
-  applyEuler(bones.RightForeArm, rest, -0.1, 0, 0);
-  applyEuler(bones.LeftUpLeg, rest, 0.35 * k, 0, dir * 0.12);
-  applyEuler(bones.RightUpLeg, rest, 0.2 * k, 0, dir * 0.12);
-  applyEuler(bones.LeftLeg, rest, -0.25 * k, 0, 0);
-  applyEuler(bones.RightLeg, rest, -0.2 * k, 0, 0);
+  const t = Math.min(1, Math.max(0, u));
+  const push = smooth01(t / 0.18);
+  const extend = smooth01((t - 0.10) / 0.38);
+  const drop = smooth01((t - 0.55) / 0.45);
+  const side = dir || 0;
+  poseReady(bones, rest, true, 0);
+  if (push <= 0 && drop <= 0) return;
+  if (high) {
+    if (bones.Hips && rest.Hips) {
+      bones.Hips.position.y = rest.Hips.p.y - 16 + 10 * push * (1 - drop) - 6 * extend - 22 * drop;
+    }
+    applyEuler(bones.Hips, rest, -0.22 * push - 0.08 * drop, 0, 0);
+    applyEuler(bones.Spine02, rest, -0.12 * push + 0.10 * drop, 0, 0);
+    applyEuler(bones.LeftArm, rest, mix(1.12, 2.45, push), 0.04, -0.16);
+    applyEuler(bones.RightArm, rest, mix(1.12, 2.48, push), -0.04, 0.16);
+    applyEuler(bones.LeftForeArm, rest, 0.06, 0, 0);
+    applyEuler(bones.RightForeArm, rest, 0.06, 0, 0);
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.08, push) + 0.18 * drop, 0.06, -0.10);
+    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.06, push) + 0.18 * drop, -0.06, 0.10);
+    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.28, push) + 0.40 * drop, 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.92, 0.26, push) + 0.40 * drop, 0, 0);
+    applyEuler(bones.LeftFoot, rest, -0.10, 0.06, 0);
+    applyEuler(bones.RightFoot, rest, -0.10, -0.06, 0);
+    applyEuler(bones.Head, rest, -0.18 * push, 0, 0);
+    return;
+  }
+  // Lateral dive: push off, both hands lead toward the corner, body follows, then drops.
+  if (bones.Hips && rest.Hips) {
+    bones.Hips.position.y = rest.Hips.p.y - 16 - 18 * extend - 36 * drop;
+  }
+  applyEuler(bones.Hips, rest, -0.06 * extend, side * 0.04 * extend, -side * (0.72 * push + 1.05 * extend));
+  applyEuler(bones.Spine02, rest, -0.16 * extend, side * 0.04 * extend, -side * 0.12 * extend);
+  applyEuler(bones.Spine, rest, -0.06 * extend, side * 0.03 * extend, -side * 0.05 * extend);
+  if (side < 0) {
+    applyEuler(bones.LeftArm, rest, mix(1.12, 2.95, extend), -0.02, mix(-0.18, 0.02, extend));
+    applyEuler(bones.RightArm, rest, mix(1.12, 2.82, extend), -0.04, mix(0.18, 0.06, extend));
+    applyEuler(bones.LeftShoulder, rest, 0, 0, -0.16 * extend);
+    applyEuler(bones.RightShoulder, rest, 0, 0, -0.08 * extend);
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.28, extend), 0.02, mix(-0.22, -0.02, extend));
+    applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.12, extend), -0.02, mix(0.22, 0.12, extend));
+    applyEuler(bones.LeftLeg, rest, mix(0.98, 0.16, extend), 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.98, 0.14, extend), 0, 0);
+  } else {
+    applyEuler(bones.RightArm, rest, mix(1.12, 2.95, extend), 0.02, mix(0.18, -0.02, extend));
+    applyEuler(bones.LeftArm, rest, mix(1.12, 2.82, extend), 0.04, mix(-0.18, -0.06, extend));
+    applyEuler(bones.RightShoulder, rest, 0, 0, 0.16 * extend);
+    applyEuler(bones.LeftShoulder, rest, 0, 0, 0.08 * extend);
+    applyEuler(bones.RightUpLeg, rest, mix(-0.48, 0.28, extend), -0.02, mix(0.22, 0.02, extend));
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.48, 0.12, extend), 0.02, mix(-0.22, -0.12, extend));
+    applyEuler(bones.RightLeg, rest, mix(0.98, 0.16, extend), 0, 0);
+    applyEuler(bones.LeftLeg, rest, mix(0.98, 0.14, extend), 0, 0);
+  }
+  applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
+  applyEuler(bones.LeftFoot, rest, 0.10 * extend, 0.04, 0);
+  applyEuler(bones.RightFoot, rest, 0.10 * extend, -0.04, 0);
+  applyEuler(bones.Head, rest, -0.10 * extend, side * 0.16 * extend, -side * 0.04 * extend);
 }
 
-function poseSave(bones, rest, u) {
-  const k = Math.min(1, u);
-  applyEuler(bones.Spine, rest, 0.2 * (1 - k) + 0.08, 0, 0);
-  applyEuler(bones.LeftArm, rest, 0.7, 0.2, 0.15);
-  applyEuler(bones.RightArm, rest, 0.7, -0.2, -0.15);
-  applyEuler(bones.LeftForeArm, rest, -0.8, 0, 0);
-  applyEuler(bones.RightForeArm, rest, -0.8, 0, 0);
-  applyEuler(bones.LeftUpLeg, rest, 0.25, 0, 0);
-  applyEuler(bones.RightUpLeg, rest, 0.25, 0, 0);
+function poseLand(bones, rest, dir) {
+  const side = dir || 1;
+  // Lie on the hip and side. Arms stay tucked above the torso so a glove
+  // cannot prop the keeper off the turf.
+  if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 108;
+  applyEuler(bones.Hips, rest, 0.04, side * 0.02, -side * 1.70);
+  applyEuler(bones.Spine02, rest, 0.06, 0, -side * 0.06);
+  applyEuler(bones.Spine, rest, 0.03, 0, -side * 0.03);
+  if (side < 0) {
+    applyEuler(bones.LeftUpLeg, rest, 0.42, 0.06, -0.10);
+    applyEuler(bones.RightUpLeg, rest, 0.62, -0.04, 0.16);
+    applyEuler(bones.LeftLeg, rest, 0.95, 0, 0);
+    applyEuler(bones.RightLeg, rest, 1.05, 0, 0);
+    applyEuler(bones.LeftArm, rest, 0.05, 0.15, -0.95);
+    applyEuler(bones.RightArm, rest, 0.10, -0.10, 1.05);
+    applyEuler(bones.LeftForeArm, rest, 1.35, 0, 0);
+    applyEuler(bones.RightForeArm, rest, 1.25, 0, 0);
+  } else {
+    applyEuler(bones.RightUpLeg, rest, 0.42, -0.06, 0.10);
+    applyEuler(bones.LeftUpLeg, rest, 0.62, 0.04, -0.16);
+    applyEuler(bones.RightLeg, rest, 0.95, 0, 0);
+    applyEuler(bones.LeftLeg, rest, 1.05, 0, 0);
+    applyEuler(bones.RightArm, rest, 0.05, -0.15, 0.95);
+    applyEuler(bones.LeftArm, rest, 0.10, 0.10, -1.05);
+    applyEuler(bones.RightForeArm, rest, 1.35, 0, 0);
+    applyEuler(bones.LeftForeArm, rest, 1.25, 0, 0);
+  }
+  applyEuler(bones.LeftFoot, rest, 0.10, 0.04, 0);
+  applyEuler(bones.RightFoot, rest, 0.08, -0.04, 0);
+  applyEuler(bones.Head, rest, 0.04, side * 0.10, side * 0.06);
+}
+
+function poseGetUp(bones, rest, u, dir) {
+  const side = dir || 1;
+  if (u < 0.20) {
+    poseLand(bones, rest, side);
+    return;
+  }
+  if (u < 0.58) {
+    const k = smooth01((u - 0.20) / 0.38);
+    // Roll off the side onto a knee and a planted foot. The support foot stays
+    // the lowest point so the keeper never hangs above the turf.
+    if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 46 + 14 * k;
+    applyEuler(bones.Hips, rest, 0.34 - 0.08 * k, side * 0.10 * (1 - k), -side * 0.55 * (1 - k));
+    applyEuler(bones.Spine02, rest, 0.30 - 0.06 * k, 0, -side * 0.06 * (1 - k));
+    applyEuler(bones.Spine, rest, 0.08, 0, 0);
+    if (side < 0) {
+      applyEuler(bones.LeftUpLeg, rest, mix(-0.15, -0.95, k), 0.08, -0.10);
+      applyEuler(bones.RightUpLeg, rest, mix(0.20, -0.35, k), -0.06, 0.12);
+      applyEuler(bones.LeftLeg, rest, mix(0.55, 1.35, k), 0, 0);
+      applyEuler(bones.RightLeg, rest, mix(0.42, 0.85, k), 0, 0);
+    } else {
+      applyEuler(bones.RightUpLeg, rest, mix(-0.15, -0.95, k), -0.08, 0.10);
+      applyEuler(bones.LeftUpLeg, rest, mix(0.20, -0.35, k), 0.06, -0.12);
+      applyEuler(bones.RightLeg, rest, mix(0.55, 1.35, k), 0, 0);
+      applyEuler(bones.LeftLeg, rest, mix(0.42, 0.85, k), 0, 0);
+    }
+    applyEuler(bones.LeftFoot, rest, -0.18, 0.06, 0);
+    applyEuler(bones.RightFoot, rest, -0.16, -0.06, 0);
+    applyEuler(bones.LeftArm, rest, 0.70, 0.04, -0.32);
+    applyEuler(bones.RightArm, rest, 0.70, -0.04, 0.32);
+    applyEuler(bones.LeftForeArm, rest, 0.32, 0, 0);
+    applyEuler(bones.RightForeArm, rest, 0.32, 0, 0);
+    applyEuler(bones.Head, rest, -0.04, side * 0.06 * (1 - k), 0);
+    return;
+  }
+  const k = smooth01((u - 0.58) / 0.42);
+  poseReady(bones, rest, true, 0);
+  if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 24 + 8 * k;
+  applyEuler(bones.Hips, rest, 0.08 * (1 - k), 0, -side * 0.05 * (1 - k));
+}
+
+function aliasBones(bones) {
+  bones.FootL = bones.LeftFoot;
+  bones.FootR = bones.RightFoot;
+  bones.PalmL = bones.LeftHand;
+  bones.PalmR = bones.RightHand;
+  bones.LowerLegL = bones.LeftLeg;
+  bones.LowerLegR = bones.RightLeg;
+  bones.Body = bones.Hips;
+  bones.Torso = bones.Spine;
+  return bones;
+}
+
+function measureCuts(root, bones) {
+  root.updateMatrixWorld(true);
+  const kneeW = new THREE.Vector3();
+  const hipW = new THREE.Vector3();
+  const headW = new THREE.Vector3();
+  const ankleW = new THREE.Vector3();
+  const neckW = new THREE.Vector3();
+  bones.LeftLeg.getWorldPosition(kneeW);
+  bones.Hips.getWorldPosition(hipW);
+  bones.Head.getWorldPosition(headW);
+  bones.LeftFoot.getWorldPosition(ankleW);
+  (bones.neck || bones.Head).getWorldPosition(neckW);
+  return {
+    knee: kneeW.y + 0.015,
+    hem: kneeW.y + (hipW.y - kneeW.y) * 0.48,
+    waist: hipW.y + 0.035,
+    ankle: ankleW.y + 0.12,
+    hairY: headW.y - 0.015,
+    neck: neckW.y - 0.01
+  };
 }
 
 export async function loadActors(quality) {
   const loader = new GLTFLoader();
-  const [michelle, soldier] = await Promise.all([
-    loader.loadAsync('./models/michelle.glb'),
-    loader.loadAsync('./models/soldier.glb')
-  ]);
-
-  michelle.scene.updateMatrixWorld(true);
-  soldier.scene.updateMatrixWorld(true);
-  reshapeSource(michelle.scene);
-  michelle.scene.updateMatrixWorld(true);
-  const sourceRest = restWorldQuats(soldier.scene);
-  const targetRest = restWorldQuats(michelle.scene);
-  const bakeRoot = cloneSkinned(michelle.scene);
-
-  const loco = {};
-  for (const clip of soldier.animations) {
-    if (!['Idle', 'Walk', 'Run'].includes(clip.name)) continue;
-    try {
-      loco[clip.name] = bakeRetargetClip(bakeRoot, soldier.scene, clip, clip.name, sourceRest, targetRest);
-    } catch (e) {
-      console.warn('retarget', clip.name, e);
-    }
-  }
-
-  const numberMap = numberTexture('#ffffff');
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('./vendor/jsm/libs/draco/gltf/');
+  loader.setDRACOLoader(draco);
+  const gltf = await loader.loadAsync('./models/female_athlete.glb');
+  const source = gltf.scene;
+  source.updateMatrixWorld(true);
+  const numberMap = numberTexture();
+  const native = {};
+  gltf.animations.forEach(clip => { native[clip.name] = clip; });
 
   function makePerson(role, loadout, keeper) {
-    const root = cloneSkinned(michelle.scene);
+    const root = cloneSkinned(source);
     const kit = kitFor(role, loadout, keeper);
+    const bones = {};
+    root.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    aliasBones(bones);
+    const cuts = measureCuts(root, bones);
     root.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = quality !== 'low';
       o.receiveShadow = true;
       o.frustumCulled = false;
-      const src = o.material;
-      const mapImg = src.map && src.map.image;
-      let map = src.map;
-      try { if (mapImg) map = bakeKitTexture(o, mapImg, kit); } catch (e) { console.warn('kit recolor', e); }
-      o.material = new THREE.MeshStandardMaterial({
-        map,
-        normalMap: src.normalMap || null,
-        roughness: 0.58,
-        metalness: 0.02
-      });
+      if (o.isSkinnedMesh) o.material = kitMaterial(o.material, kit, cuts);
     });
+    addKitPieces(root, bones, kit, quality, numberMap);
 
-    const bones = {};
-    ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm',
-      'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftHand', 'RightHand',
-      'LeftShoulder', 'RightShoulder'
-    ].forEach(n => { bones[n] = findBone(root, n); });
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const rawH = Math.max(0.001, box.max.y - box.min.y);
+    const height = role === 'keeper' ? KEEPER_HEIGHT : OUTFIELD_HEIGHT;
+    root.scale.setScalar(height / rawH);
+    root.position.y -= box.min.y * (height / rawH);
 
     const rest = captureRest(root);
-
-    addKitShell(bones, kit, role === 'keeper');
-    if (bones.Head) {
-      const hairMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(kit.hair[0] / 255, kit.hair[1] / 255, kit.hair[2] / 255),
-        roughness: 0.48
-      });
-      const hair = new THREE.Group();
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(9.6, 18, 14), hairMat);
-      cap.scale.set(0.98, 0.82, 1.05);
-      cap.position.set(0, 10.2, -0.8);
-      hair.add(cap);
-      if (role === 'annie') {
-        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(2.3, 22, 6, 10), hairMat);
-        tail.position.set(0, -8, -11.5);
-        tail.rotation.x = 0.25;
-        const tie = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8b1c2c, roughness: 0.45 }));
-        tie.position.set(0, 3.2, -10.2);
-        hair.add(tie, tail);
-      }
-      bones.Head.add(hair);
-    }
-    if (role === 'annie' && bones.Spine2) {
-      const badge = new THREE.Mesh(
-        new THREE.PlaneGeometry(16, 18),
-        new THREE.MeshBasicMaterial({ map: numberMap, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-      );
-      badge.position.set(0, -6, -16.2);
-      badge.rotation.y = Math.PI;
-      bones.Spine2.add(badge);
-    }
-    if (kit.gloves) {
-      const gMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f7, roughness: 0.42 });
-      const cuffMat = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.5 });
-      ['LeftHand', 'RightHand'].forEach(n => {
-        if (!bones[n]) return;
-        const glove = new THREE.Mesh(new THREE.SphereGeometry(6.4, 12, 10), gMat);
-        glove.scale.set(1.15, 0.72, 1.55);
-        glove.position.set(0, 4.5, 1.2);
-        glove.castShadow = quality !== 'low';
-        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 4.5, 10), cuffMat);
-        cuff.position.set(0, -1.5, 0);
-        bones[n].add(glove, cuff);
-      });
-    }
-
     const clips = {};
-    clips.Idle = bakeClip(root, rest, 'Idle', 2.2, (_, t) => poseReady(bones, rest, false, t));
-    if (loco.Run) clips.Run = loco.Run;
-    else clips.Run = clips.Idle;
-    if (loco.Walk) clips.Walk = loco.Walk;
-    else clips.Walk = clips.Idle;
-    clips.Ready = bakeClip(root, rest, 'Ready', 1.4, (_, t) => poseReady(bones, rest, role === 'keeper', t));
-    clips.Kick = bakeClip(root, rest, 'Kick', 0.62, (u) => poseKick(bones, rest, u));
-    clips.Celebrate = bakeClip(root, rest, 'Celebrate', 0.85, (u) => poseCelebrate(bones, rest, u));
-    clips.Sad = bakeClip(root, rest, 'Sad', 0.45, () => poseSad(bones, rest));
-    clips.DiveL = bakeClip(root, rest, 'DiveL', 0.48, (u) => poseDive(bones, rest, u, -1, false));
-    clips.DiveR = bakeClip(root, rest, 'DiveR', 0.48, (u) => poseDive(bones, rest, u, 1, false));
-    clips.DiveHigh = bakeClip(root, rest, 'DiveHigh', 0.48, (u) => poseDive(bones, rest, u, 0, true));
-    clips.Save = bakeClip(root, rest, 'Save', 0.4, (u) => poseSave(bones, rest, u));
+    clips.Idle = bakeClip(root, rest, 'Idle', 2.2, (_, t) => poseIdle(bones, rest, t));
+    clips.Walk = native.walk || clips.Idle;
+    clips.Run = native.run || clips.Idle;
+    clips.Ready = bakeClip(root, rest, 'Ready', 1.2, (_, t) => poseReady(bones, rest, role === 'keeper', t));
+    clips.Kick = bakeClip(root, rest, 'Kick', 1.0, (u) => poseKick(bones, rest, u));
+    clips.Celebrate = bakeClip(root, rest, 'Celebrate', 0.9, (u) => poseCelebrate(bones, rest, u));
+    clips.Sad = bakeClip(root, rest, 'Sad', 0.5, () => poseSad(bones, rest));
+    clips.DiveL = bakeClip(root, rest, 'DiveL', 0.46, (u) => poseDive(bones, rest, u, -1, false));
+    clips.DiveR = bakeClip(root, rest, 'DiveR', 0.46, (u) => poseDive(bones, rest, u, 1, false));
+    clips.DiveHigh = bakeClip(root, rest, 'DiveHigh', 0.46, (u) => poseDive(bones, rest, u, 0, true));
+    clips.LandL = bakeClip(root, rest, 'LandL', 0.35, () => poseLand(bones, rest, -1));
+    clips.LandR = bakeClip(root, rest, 'LandR', 0.35, () => poseLand(bones, rest, 1));
+    clips.GetUpL = bakeClip(root, rest, 'GetUpL', 0.55, (u) => poseGetUp(bones, rest, u, -1));
+    clips.GetUpR = bakeClip(root, rest, 'GetUpR', 0.55, (u) => poseGetUp(bones, rest, u, 1));
+    clips.Save = clips.Ready;
 
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
     Object.values(clips).forEach(clip => {
+      if (!clip || actions[clip.name]) return;
       const action = mixer.clipAction(clip);
       action.enabled = true;
       action.setEffectiveWeight(0);
       actions[clip.name] = action;
+    });
+    Object.keys(clips).forEach(key => {
+      if (clips[key] && !actions[key]) actions[key] = actions[clips[key].name];
     });
 
     const group = new THREE.Group();
@@ -590,25 +626,31 @@ export async function loadActors(quality) {
     return group;
   }
 
-  return { makePerson, loco: Object.keys(loco) };
+  return { makePerson };
 }
 
-export function playAction(person, name, fade = 0.18) {
+export function playAction(person, name, fade = 0.16) {
   const { actions, current } = person.userData;
-  if (!actions[name] || current === name) return;
   const next = actions[name];
+  if (!next || current === name) return;
   next.reset();
   next.enabled = true;
   next.setEffectiveWeight(1);
   next.play();
-  if (name === 'Kick' || name === 'Sad' || name === 'Save' || name.startsWith('Dive')) {
+  const once = name === 'Kick' || name === 'Sad' || name === 'Celebrate' || name.startsWith('Dive') || name.startsWith('Land') || name.startsWith('GetUp');
+  if (once) {
     next.setLoop(THREE.LoopOnce, 1);
     next.clampWhenFinished = true;
   } else {
     next.setLoop(THREE.LoopRepeat, Infinity);
   }
-  if (current && actions[current]) actions[current].crossFadeTo(next, fade, false);
-  else next.setEffectiveWeight(1);
+  if (current && actions[current] && fade > 0) actions[current].crossFadeTo(next, fade, false);
+  else {
+    Object.values(actions).forEach(action => {
+      if (action !== next) action.stop();
+    });
+    next.setEffectiveWeight(1);
+  }
   person.userData.current = name;
 }
 

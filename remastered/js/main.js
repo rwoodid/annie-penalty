@@ -263,11 +263,13 @@ async function boot() {
   $('bar').firstElementChild.style.width = '20%';
   try {
     world = await createWorld(canvas, { quality, loadout: game.state.loadout, keeper: game.state.loadout.keeper });
+    window.__world = world;
   } catch (err) {
     console.error(err);
     if (quality !== 'low') {
       quality = 'low';
       world = await createWorld(canvas, { quality, loadout: game.state.loadout, keeper: game.state.loadout.keeper });
+      window.__world = world;
     } else {
       $('load').querySelector('p').textContent = 'Could not start the 3D stadium on this device.';
       return;
@@ -278,18 +280,21 @@ async function boot() {
   addEventListener('resize', () => world.resize());
 
   let acc = 0, last = performance.now();
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; acc += dt;
+  function frame() {
+    const stamp = performance.now();
+    const dt = Math.min(0.05, Math.max(0, (stamp - last) / 1000));
+    last = stamp;
+    acc += dt;
     const slow = game.state.st === 'result' && game.state.res === 'goal' && game.state.t < 70;
     const step = slow ? 1 / 28 : 1 / 60;
     while (acc >= step) { game.tick(held); acc -= step; }
     world.render(game.state);
     syncUI();
     fpsN++;
-    if (now - fpsT > 2000) {
-      const fps = fpsN * 1000 / (now - fpsT);
+    if (stamp - fpsT > 2000) {
+      const fps = fpsN * 1000 / (stamp - fpsT);
       if (fps < 40 && quality !== 'low') { quality = 'low'; }
-      fpsN = 0; fpsT = now;
+      fpsN = 0; fpsT = stamp;
     }
     requestAnimationFrame(frame);
   }

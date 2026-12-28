@@ -2,12 +2,14 @@
 
 ## Characters and animation
 
-- **Michelle** and **Soldier** character models and animation clips are the Mixamo sample assets distributed with the [Three.js](https://github.com/mrdoob/three.js) examples (`examples/models/gltf/Michelle.glb`, `Soldier.glb`). Mixamo assets are used under Adobe Mixamo’s terms for use in games and interactive experiences. Soldier clips (Idle, Walk, Run) are retargeted onto Michelle at runtime.
-- Kick, keeper ready stance, dives, save recovery and celebration are skeletal animation clips authored for this game on the Mixamo skeleton and blended with the locomotion clips.
+- **Female footballer** mesh, skeleton, walk and run clips: Grab3D Rigged Female Athlete, `remastered/models/female_athlete.glb`. The model is CC0 / public domain: https://grab3d.com/models/characters/female-athlete/ and https://creativecommons.org/publicdomain/zero/1.0/. Attribution is not required.
+- Shirt, short sleeves, shorts, socks and boots are remapped on that female rig. The high ponytail stays on the mesh. Shin-pad shading, the shirt number and keeper gloves are added on the same skeleton. Kick, keeper set, dive, land, get-up and celebration are skeletal clips authored for this game.
+- Appearance and movement references are listed in `remastered/docs/character-reference.md`.
 
 ## Engine
 
 - [Three.js](https://threejs.org/) r160, MIT licence. Vendored in `vendor/`.
+- Draco decoder used to load the compressed athlete mesh, from the Three.js examples, Apache-2.0.
 
 ## Sponsors
 
