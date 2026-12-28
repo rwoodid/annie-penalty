@@ -624,7 +624,9 @@ export async function createWorld(canvas, opts) {
           playAction(keeper, 'Ready');
         } else {
           const jumping = state.kp.mode === 'jump' || !dir;
-          const clip = jumping ? 'DiveHigh' : state.kp.high ? (dir < 0 ? 'DiveHighL' : 'DiveHighR') : dir < 0 ? 'DiveL' : 'DiveR';
+          const aimY = aimToWorld(state.ball.tx || state.kp.tx || 240, state.ball.ty || 115).y;
+          const low = !state.kp.high && aimY < 0.72;
+          const clip = jumping ? 'DiveHigh' : state.kp.high ? (dir < 0 ? 'DiveHighL' : 'DiveHighR') : low ? (dir < 0 ? 'DiveLowL' : 'DiveLowR') : dir < 0 ? 'DiveL' : 'DiveR';
           playAction(keeper, clip, 0);
           const worldX = (((state.kp.tx || 240) - 240) / GW) * 7.32;
           const ballX = ((((state.ball.saved ? state.ball.tx : state.kp.tx) || 240) - 240) / GW) * 7.32;
