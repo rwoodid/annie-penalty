@@ -24,7 +24,12 @@ function visualDiveStart(state) {
 function ballHasArrived(state, ball) {
   if (!state.ball || state.st !== 'run' || state.t <= 26) return false;
   const flight = Math.max(1, state.ball.D || 12);
-  if (state.ball.saved) return state.t > 26 + flight * 0.85;
+  if (state.ball.saved) {
+    const jumping = state.kp && (state.kp.mode === 'jump' || !state.kp.dir);
+    // A high save was still hanging after the ball reached the gloves.
+    if (jumping && ball.position.z <= 1.25) return true;
+    return state.t > 26 + flight * 0.85;
+  }
   return ball.position.z <= 1.15 || state.t >= 26 + flight - 1;
 }
 
@@ -664,7 +669,7 @@ export async function createWorld(canvas, opts) {
           // Keep a readable jump, but never launch the keeper after a ball that
           // is already over the bar or into a top corner she cannot reach.
           const peak = jumping
-            ? Math.min(0.30, Math.max(0.08, reach * 0.24))
+            ? Math.min(0.14, Math.max(0.05, reach * 0.08))
             : Math.min(state.kp.high ? 0.38 : 0.20, (state.kp.high ? 0.14 : 0.05) + reach * (state.kp.high ? 0.20 : 0.28));
           keeper.position.y = air * peak;
           keeper.position.z = 0.68 - u * 0.16;

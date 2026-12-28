@@ -315,7 +315,9 @@ function poseKick(bones, rest, t) {
   // Drive finishes at u=0.40, the frame the ball leaves. The swing stays in the
   // backswing until the last frames so the boot meets the ball as it goes.
   const back = t < 0.32 ? smooth01((t - 0.16) / 0.14) : (t < 0.40 ? 1 - smooth01((t - 0.32) / 0.08) : 0);
-  const drive = t < 0.355 ? 0 : (t < 0.40 ? smooth01((t - 0.355) / 0.045) : 1);
+  // Finish the swing with the boot still behind the ball. The previous drive
+  // carried the toe through the ball centre, so contact looked like a stamp.
+  const drive = t < 0.362 ? 0 : (t < 0.40 ? smooth01((t - 0.362) / 0.038) : 1);
   const follow = t < 0.40 ? 0 : smooth01((t - 0.40) / 0.18);
   const land = t < 0.70 ? 0 : smooth01((t - 0.70) / 0.18);
   const settle = t < 0.84 ? 0 : smooth01((t - 0.84) / 0.16);
@@ -332,14 +334,14 @@ function poseKick(bones, rest, t) {
   applyEuler(bones.LeftLeg, rest, mix(0.12, 0.46, plant) * held + 1.65 * hop, 0, 0);
   applyEuler(bones.LeftFoot, rest, mix(-0.04, -0.02, plant) * held - 0.30 * hop, 0.06 * plant, 0);
 
-  // Contact at u=0.40: knee flexed, boot lifted into the rear of the ball.
-  // The previous contact angles left the toe short of the ball when it left.
-  const thigh = mix(mix(0.06, 0.52, back), -0.95, drive);
-  const knee = mix(mix(0.18, 1.12, back), 1.02, drive);
-  const ankle = mix(mix(-0.10, -0.28, back), -0.26, drive);
-  const swingThigh = mix(thigh, -1.22, follow);
-  const swingKnee = mix(knee, 0.28, follow);
-  const swingAnkle = mix(ankle, -0.30, follow);
+  // Contact at u=0.40: knee flexed, laces meeting the rear of the ball.
+  // Follow-through after that carries the boot past the spot the ball left.
+  const thigh = mix(mix(0.06, 0.52, back), -0.58, drive);
+  const knee = mix(mix(0.18, 1.12, back), 0.78, drive);
+  const ankle = mix(mix(-0.10, -0.28, back), -0.16, drive);
+  const swingThigh = mix(thigh, -1.18, follow);
+  const swingKnee = mix(knee, 0.26, follow);
+  const swingAnkle = mix(ankle, -0.28, follow);
   applyEuler(bones.RightUpLeg, rest, mix(swingThigh, -0.12, land) * held, -0.05 * drive, 0.05 * drive);
   applyEuler(bones.RightLeg, rest, mix(swingKnee, 0.18, land) * held, 0, 0);
   applyEuler(bones.RightFoot, rest, mix(swingAnkle, -0.08, land) * held, 0, 0);
@@ -361,15 +363,15 @@ function poseCelebrate(bones, rest, u) {
   applyEuler(bones.Hips, rest, -0.04 * rise, 0.04 * rise, 0);
   applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
   applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
-  applyEuler(bones.Head, rest, -0.16 * rise, 0.04 * rise, 0);
-  // Right fist pumps overhead. Left arm stays bent beside the ribs from the
-  // first frame. Scaling that arm up from the rest pose swung it through a T-pose.
+  applyEuler(bones.Head, rest, -0.04 * rise, 0.10 * rise, 0);
+  // Right fist pumps up and out, clear of the face. Left arm stays bent at the
+  // ribs so neither player drops into a T-pose or covers her eyes.
   applyEuler(bones.LeftShoulder, rest, 0, 0, -0.04);
-  applyEuler(bones.RightShoulder, rest, 0, 0, 0.08 * rise);
-  applyEuler(bones.LeftArm, rest, 0.22 + 0.16 * rise, 0.08, -0.62);
-  applyEuler(bones.RightArm, rest, 0.18 + (2.70 + 0.16 * pump) * rise, 0.10 * rise, 0.28 - 0.16 * rise);
-  applyEuler(bones.LeftForeArm, rest, 0.92, 0, 0);
-  applyEuler(bones.RightForeArm, rest, 0.16 + 0.18 * pump * rise, 0, 0);
+  applyEuler(bones.RightShoulder, rest, 0, 0, 0.10 * rise);
+  applyEuler(bones.LeftArm, rest, 0.28 + 0.10 * rise, 0.12, -0.78);
+  applyEuler(bones.RightArm, rest, 0.06 + (1.92 + 0.14 * pump) * rise, -0.42 * rise, 0.92 * rise);
+  applyEuler(bones.LeftForeArm, rest, 1.05, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.42 + 0.16 * pump * rise, 0, 0);
   applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
   applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
   applyEuler(bones.LeftLeg, rest, 0.14 + 0.05 * pump, 0, 0);
@@ -432,18 +434,18 @@ function poseDive(bones, rest, u, dir, high, low) {
   }
   if (high && !side) {
     if (bones.Hips && rest.Hips) {
-      bones.Hips.position.y = rest.Hips.p.y - 16 + 18 * push * (1 - drop) - 2 * extend - 22 * drop;
+      bones.Hips.position.y = rest.Hips.p.y - 16 + 8 * push * (1 - drop) - 2 * extend - 22 * drop;
     }
-    applyEuler(bones.Hips, rest, -0.22 * push - 0.08 * drop, 0, 0);
-    applyEuler(bones.Spine02, rest, -0.12 * push + 0.10 * drop, 0, 0);
+    applyEuler(bones.Hips, rest, -0.10 * push - 0.08 * drop, 0, 0);
+    applyEuler(bones.Spine02, rest, -0.08 * push + 0.10 * drop, 0, 0);
     applyEuler(bones.LeftArm, rest, mix(1.12, 2.72, extend), 0.18 * extend, -0.10);
     applyEuler(bones.RightArm, rest, mix(1.12, 2.74, extend), -0.18 * extend, 0.10);
     applyEuler(bones.LeftForeArm, rest, 0.04, 0, 0);
     applyEuler(bones.RightForeArm, rest, 0.04, 0, 0);
-    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.34, push) + 0.22 * drop, 0.06, -0.10);
-    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.32, push) + 0.22 * drop, -0.06, 0.10);
-    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.78, push) + 0.28 * drop, 0, 0);
-    applyEuler(bones.RightLeg, rest, mix(0.92, 0.74, push) + 0.28 * drop, 0, 0);
+    applyEuler(bones.LeftUpLeg, rest, mix(-0.42, -0.18, push) + 0.22 * drop, 0.06, -0.10);
+    applyEuler(bones.RightUpLeg, rest, mix(-0.42, -0.16, push) + 0.22 * drop, -0.06, 0.10);
+    applyEuler(bones.LeftLeg, rest, mix(0.92, 0.62, push) + 0.28 * drop, 0, 0);
+    applyEuler(bones.RightLeg, rest, mix(0.92, 0.58, push) + 0.28 * drop, 0, 0);
     applyEuler(bones.LeftFoot, rest, -0.10, 0.06, 0);
     applyEuler(bones.RightFoot, rest, -0.10, -0.06, 0);
     applyEuler(bones.Head, rest, -0.22 * push, 0, 0);
