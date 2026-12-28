@@ -363,15 +363,15 @@ function poseCelebrate(bones, rest, u) {
   applyEuler(bones.Hips, rest, -0.04 * rise, 0.04 * rise, 0);
   applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
   applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
-  applyEuler(bones.Head, rest, -0.04 * rise, 0.10 * rise, 0);
-  // Right fist pumps up and out, clear of the face. Left arm stays bent at the
-  // ribs so neither player drops into a T-pose or covers her eyes.
+  applyEuler(bones.Head, rest, -0.06 * rise, 0.08 * rise, 0);
+  // Right fist pumps up and out beside the head. Left arm stays bent at the
+  // ribs. The earlier overhead swing put the hand across the eyes.
   applyEuler(bones.LeftShoulder, rest, 0, 0, -0.04);
-  applyEuler(bones.RightShoulder, rest, 0, 0, 0.10 * rise);
-  applyEuler(bones.LeftArm, rest, 0.28 + 0.10 * rise, 0.12, -0.78);
-  applyEuler(bones.RightArm, rest, 0.06 + (1.92 + 0.14 * pump) * rise, -0.42 * rise, 0.92 * rise);
-  applyEuler(bones.LeftForeArm, rest, 1.05, 0, 0);
-  applyEuler(bones.RightForeArm, rest, 0.42 + 0.16 * pump * rise, 0, 0);
+  applyEuler(bones.RightShoulder, rest, 0, 0, 0.12 * rise);
+  applyEuler(bones.LeftArm, rest, 0.22 + 0.16 * rise, 0.08, -0.62);
+  applyEuler(bones.RightArm, rest, 0.10 + (2.42 + 0.12 * pump) * rise, -0.06 * rise, 0.88 * rise);
+  applyEuler(bones.LeftForeArm, rest, 0.92, 0, 0);
+  applyEuler(bones.RightForeArm, rest, 0.22 + 0.14 * pump * rise, 0, 0);
   applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
   applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
   applyEuler(bones.LeftLeg, rest, 0.14 + 0.05 * pump, 0, 0);
