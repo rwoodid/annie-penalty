@@ -16,24 +16,28 @@ function kitFor(role, loadout, keeper) {
   if (role === 'annie') {
     const home = loadout.kit !== 'away';
     return {
-      shirt: home ? [196, 18, 42] : [22, 62, 158],
-      shorts: home ? [236, 236, 240] : [16, 24, 62],
-      socks: home ? [196, 18, 42] : [22, 62, 158],
-      hair: home ? [214, 176, 92] : [214, 176, 92],
+      shirt: home ? [214, 20, 32] : [20, 62, 162],
+      shorts: home ? [244, 244, 248] : [16, 24, 62],
+      socks: home ? [214, 20, 32] : [20, 62, 162],
+      hair: [236, 200, 108],
+      skin: [232, 188, 156],
+      recolorFace: true,
       boots,
       gloves: null,
       number: true,
-      band: home ? [244, 244, 248] : [214, 176, 92]
+      band: home ? [246, 246, 250] : [236, 200, 108]
     };
   }
   if (role === 'olivia') {
-    return { shirt: [255, 86, 8], shorts: [232, 72, 6], socks: [255, 96, 12], hair: [78, 46, 28], boots: [28, 28, 32], gloves: null, number: false, band: [255, 110, 24] };
+    return { shirt: [242, 92, 14], shorts: [224, 76, 10], socks: [242, 98, 18], hair: [92, 54, 30], skin: [222, 174, 140], recolorFace: true, boots: [28, 28, 32], gloves: null, number: false, band: [248, 120, 28] };
   }
-  const col = keeper === 'hannah' ? [214, 164, 28] : keeper === 'mia' ? [32, 84, 196] : [16, 132, 72];
-  return { shirt: col, shorts: [18, 20, 26], socks: col, hair: [36, 24, 20], boots: [16, 16, 18], gloves: [236, 236, 240], number: false, band: col };
+  const col = keeper === 'hannah' ? [222, 168, 24] : keeper === 'mia' ? [28, 86, 204] : [18, 138, 72];
+  const kHair = keeper === 'hannah' ? [74, 48, 30] : keeper === 'mia' ? [34, 24, 20] : [110, 74, 44];
+  const kSkin = keeper === 'chloe' ? [224, 178, 144] : null;
+  return { shirt: col, shorts: [20, 22, 28], socks: col, hair: kHair, skin: kSkin, recolorFace: !!kSkin, boots: [18, 18, 20], gloves: [242, 242, 246], number: false, band: col };
 }
 
-function rgb(c) { return new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255); }
+function rgb(c) { return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); }
 
 function kitMaterial(source, kit, cuts) {
   const mat = source.clone();
@@ -47,9 +51,11 @@ function kitMaterial(source, kit, cuts) {
     shader.uniforms.uShorts = { value: rgb(kit.shorts) };
     shader.uniforms.uSocks = { value: rgb(kit.socks) };
     shader.uniforms.uBoots = { value: rgb(kit.boots) };
+    const skinCol = kit.skin ? rgb(kit.skin) : new THREE.Color(0.30, 0.145, 0.075);
     shader.uniforms.uHair = { value: rgb(kit.hair) };
-    shader.uniforms.uSkin = { value: new THREE.Color(0.30, 0.145, 0.075) };
-    shader.uniforms.uGlove = { value: kit.gloves ? rgb(kit.gloves) : new THREE.Color(0.30, 0.145, 0.075) };
+    shader.uniforms.uSkin = { value: skinCol };
+    shader.uniforms.uGlove = { value: kit.gloves ? rgb(kit.gloves) : skinCol };
+    shader.uniforms.uRecolorFace = { value: kit.recolorFace ? 1 : 0 };
     shader.uniforms.uKnee = { value: cuts.knee };
     shader.uniforms.uHem = { value: cuts.hem };
     shader.uniforms.uWaist = { value: cuts.waist };
@@ -64,10 +70,11 @@ function kitMaterial(source, kit, cuts) {
       `#include <begin_vertex>
       vBindX = position.x; vBindY = position.y; vBindZ = position.z;`
     );
-    const bootLit = kit.boots.map(v => (v / 255).toFixed(4)).join(', ');
+    const bootCol = rgb(kit.boots);
+    const bootLit = [bootCol.r, bootCol.g, bootCol.b].map(v => v.toFixed(4)).join(', ');
     shader.fragmentShader = [
       'uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uHair; uniform vec3 uSkin; uniform vec3 uGlove;',
-      'uniform float uKnee; uniform float uHem; uniform float uWaist; uniform float uAnkle; uniform float uHairY; uniform float uNeck; uniform float uSleeve;',
+      'uniform float uKnee; uniform float uHem; uniform float uWaist; uniform float uAnkle; uniform float uHairY; uniform float uNeck; uniform float uSleeve; uniform float uRecolorFace;',
       'varying float vBindX; varying float vBindY; varying float vBindZ;',
       shader.fragmentShader
     ].join('\n').replace('#include <map_fragment>', `#include <map_fragment>
@@ -75,18 +82,25 @@ function kitMaterial(source, kit, cuts) {
       float lum = dot(src, vec3(0.2126, 0.7152, 0.0722));
       vec3 srgb = pow(max(src, vec3(0.0)), vec3(0.4545));
       bool coralPx = srgb.r > 0.38 && srgb.g > 0.08 && srgb.r > srgb.g + 0.10 && srgb.r > srgb.b + 0.12;
+      bool darkHairTone = lum < 0.075 && !coralPx;
+      bool ponytailPx = vBindY > 1.12 && vBindY < uHairY && vBindZ < -0.045 && abs(vBindX) < 0.16 && darkHairTone;
+      bool headHairPx = vBindY >= uHairY && (vBindZ < 0.015 || vBindY > uHairY + 0.12) && darkHairTone;
       bool handPx = abs(vBindX) > 0.33 && vBindY > 0.72 && vBindY < 1.02;
       bool armPx = abs(vBindX) > 0.22 && vBindY > 0.72 && vBindY < 1.42;
       bool shortSleevePx = abs(vBindX) > 0.15 && abs(vBindX) < 0.34 && vBindY > 1.17 && vBindY < 1.38;
       bool longSleevePx = uSleeve > 0.5 && abs(vBindX) > 0.15 && vBindY > 0.98 && vBindY < 1.38;
       bool strapPx = coralPx && vBindY > 1.30 && vBindY < uHairY && abs(vBindX) < 0.16;
       float shade = 0.96;
-      float skinShade = clamp(0.92 + lum * 0.10, 0.84, 1.04);
+      float skinShade = clamp(0.92 + lum * 0.12, 0.84, 1.04);
+      float hairShade = clamp(0.68 + lum * 5.2, 0.62, 1.08);
       if (vBindY < uAnkle) {
         float sole = vBindY < 0.035 ? 0.55 : 1.0;
-        diffuseColor.rgb = vec3(${bootLit}) * 0.46 * sole;
+        diffuseColor.rgb = vec3(${bootLit}) * 0.78 * sole;
+      } else if (headHairPx || ponytailPx) {
+        diffuseColor.rgb = uHair * hairShade;
       } else if (vBindY >= uHairY) {
-        diffuseColor.rgb = src;
+        bool faceSkin = uRecolorFace > 0.5 && lum >= 0.045 && lum < 0.42 && srgb.r > srgb.b + 0.04;
+        diffuseColor.rgb = faceSkin ? uSkin * clamp(0.76 + lum * 1.15, 0.74, 1.06) : src;
       } else if (uSleeve > 0.5 && handPx) {
         diffuseColor.rgb = uGlove * skinShade;
       } else if (shortSleevePx || longSleevePx || strapPx) {
@@ -94,7 +108,8 @@ function kitMaterial(source, kit, cuts) {
       } else if (armPx) {
         diffuseColor.rgb = uSkin * skinShade;
       } else if (vBindY >= uNeck) {
-        diffuseColor.rgb = src;
+        bool neckSkin = uRecolorFace > 0.5 && lum >= 0.04 && lum < 0.42 && srgb.r > srgb.b + 0.03;
+        diffuseColor.rgb = neckSkin ? uSkin * clamp(0.78 + lum * 1.1, 0.76, 1.05) : src;
       } else if (vBindY >= uWaist - 0.015) {
         diffuseColor.rgb = uShirt * shade;
       } else if (vBindY >= uHem) {
@@ -108,7 +123,7 @@ function kitMaterial(source, kit, cuts) {
       }
     `);
   };
-  mat.customProgramCacheKey = () => 'kit15-' + kit.shirt.join(',') + '-' + kit.boots.join(',') + '-' + kit.hair.join(',') + '-' + (kit.gloves ? 'gk' : 'out');
+  mat.customProgramCacheKey = () => 'kit16-' + kit.shirt.join(',') + '-' + kit.boots.join(',') + '-' + kit.hair.join(',') + '-' + (kit.recolorFace ? 'rf' : 'orig') + '-' + (kit.gloves ? 'gk' : 'out');
   return mat;
 }
 

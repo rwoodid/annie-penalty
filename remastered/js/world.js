@@ -612,8 +612,8 @@ export async function createWorld(canvas, opts) {
       else playAction(annie, state.res === 'goal' ? 'Celebrate' : 'Sad', 0.12);
       if (state.res === 'goal' && state.t > 22) {
         const rush = Math.min(1, (state.t - 22) / 34);
-        olivia.position.set(-3.2 + rush * 2.35, 0, 12.15 - rush * 1.15);
-        olivia.rotation.y = Math.PI * 0.62;
+        olivia.position.set(-3.2 + rush * 1.98, 0, 12.15 - rush * 1.12);
+        olivia.rotation.y = Math.PI * 0.84;
         playAction(olivia, rush < 0.9 ? 'Run' : 'Celebrate', 0.12);
       }
     } else {
