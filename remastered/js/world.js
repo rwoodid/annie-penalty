@@ -698,8 +698,9 @@ export async function createWorld(canvas, opts) {
         keeper.rotation.x = 0;
         keeper.rotation.y = 0;
         keeper.rotation.z = 0;
-        if (state.t < 28) playAction(keeper, 'Land' + side, 0);
-        else if (state.t < 62) playAction(keeper, 'GetUp' + side, 0.08);
+        // Stay on the turf through the result banner, then get up and reset.
+        if (state.t < 78) playAction(keeper, 'Land' + side, 0);
+        else if (state.t < 118) playAction(keeper, 'GetUp' + side, 0.08);
         else playAction(keeper, 'Ready', 0.12);
       }
     }
@@ -737,7 +738,7 @@ export async function createWorld(canvas, opts) {
       const current = String(keeper.userData.current || '');
       const action = keeper.userData.actions[current];
       if (action && (current.startsWith('Land') || current.startsWith('GetUp'))) {
-        const u = current.startsWith('Land') ? Math.min(1, state.t / 28) : Math.min(1, Math.max(0, (state.t - 28) / 34));
+        const u = current.startsWith('Land') ? Math.min(1, state.t / 22) : Math.min(1, Math.max(0, (state.t - 78) / 40));
         action.time = u * action.getClip().duration;
         action.setEffectiveWeight(1);
         keeper.userData.mixer.update(0);
@@ -755,6 +756,15 @@ export async function createWorld(canvas, opts) {
     groundKeeper(annie, st === 'run' && state.t > 12 && state.t < 18);
     annieBlob.position.set(annie.position.x, 0.025, annie.position.z);
     keeperBlob.position.set(keeper.position.x, 0.025, keeper.position.z);
+    const lying = st === 'result' && String(keeper.userData.current || '').startsWith('Land');
+    if (lying && keeper.userData.bones && keeper.userData.bones.Hips) {
+      const hips = keeper.userData.bones.Hips.getWorldPosition(new THREE.Vector3());
+      const chest = keeper.userData.bones.Head.getWorldPosition(new THREE.Vector3());
+      keeperBlob.position.set((hips.x + chest.x) * 0.5, 0.025, (hips.z + chest.z) * 0.5);
+      keeperBlob.scale.set(1.8, 0.95, 1);
+    } else {
+      keeperBlob.scale.set(1, 1, 1);
+    }
   }
 
   function updateCamera(state) {
@@ -769,9 +779,10 @@ export async function createWorld(canvas, opts) {
       camera.position.lerp(new THREE.Vector3(side * 3.8, portrait ? 1.22 : 1.32, 3.1), 0.12);
       look.set(ball.position.x * 0.25, Math.max(0.55, ball.position.y * 0.65), 0.1);
     } else if (state.st === 'result' && state.res === 'goal') {
-      const mate = olivia.visible ? (annie.position.x + olivia.position.x) * 0.5 : annie.position.x;
-      camera.position.lerp(new THREE.Vector3(annie.position.x + 0.35, portrait ? 1.42 : 1.46, annie.position.z - 3.85), 0.14);
-      look.set(annie.position.x - 0.05, 1.32, annie.position.z);
+      // Frame both players with the far stand, crowd and floodlights behind them.
+      const centre = annie.position.x - (portrait ? 0.48 : 0.40);
+      camera.position.lerp(new THREE.Vector3(centre, portrait ? 1.25 : 1.35, annie.position.z - (portrait ? 4.55 : 3.85)), 0.14);
+      look.set(centre, portrait ? 1.52 : 1.48, annie.position.z);
     } else if (state.st === 'result' && state.res === 'save') {
       camera.position.lerp(new THREE.Vector3(keeper.position.x + (portrait ? 2.7 : 2.35), portrait ? 1.05 : 1.02, portrait ? 4.4 : 3.15), 0.12);
       look.set(keeper.position.x, 0.38, 0.28);
@@ -918,12 +929,44 @@ function buildStands(scene, quality) {
     group.position.set(x, 0, zFront);
     group.rotation.y = yaw;
     scene.add(group);
-    return { rows, depth, rise, zFront };
+    return { rows, depth, rise, zFront, group };
   }
 
   const back = tierBlock(54, 0, -7.4, 24, 0.78, 0.5, 0);
   tierBlock(36, -11.2, 8.6, 16, 0.76, 0.48, Math.PI / 2);
   tierBlock(36, 11.2, 8.6, 16, 0.76, 0.48, -Math.PI / 2);
+  // Far end, behind the penalty spot, so the celebration close-up has stands behind the players.
+  const far = tierBlock(46, 0, 18.0, 11, 0.65, 0.48, Math.PI);
+  // This end faces away from the sun, so give its crowd even stadium lighting.
+  const farMap = crowdAtlas();
+  farMap.repeat.set(14, 0.25);
+  const farCrowdMat = new THREE.MeshBasicMaterial({ map: farMap, color: 0xa5a5a5 });
+  const farSeatMat = new THREE.MeshBasicMaterial({ color: 0x5c2630 });
+  const farBackMat = new THREE.MeshBasicMaterial({ color: 0x8d1c2c });
+  far.group.children.forEach((o, i) => {
+    if (o.geometry.type === 'PlaneGeometry') o.material = farCrowdMat;
+    else if (i < 22 && o.material === seatMat) o.material = farSeatMat;
+    else if (o.material === wallMat) o.material = farBackMat;
+  });
+  const farLamp = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+  const farPole = new THREE.MeshBasicMaterial({ color: 0x77818e });
+  [-2.85, 1.55].forEach(x => {
+    const z = 18.3;
+    const h = 7.15;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.11, h, 8), farPole);
+    pole.position.set(x, h / 2, z);
+    scene.add(pole);
+    const rig = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.88, 0.22), farPole);
+    rig.position.set(x, h - 0.25, z);
+    scene.add(rig);
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 4; col++) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.32, 0.08), farLamp);
+        lamp.position.set(x - 0.57 + col * 0.38, h - 0.06 - row * 0.39, z - 0.14);
+        scene.add(lamp);
+      }
+    }
+  });
   const crown = new THREE.Mesh(
     new THREE.BoxGeometry(58, 1.1, 1.2),
     new THREE.MeshStandardMaterial({ color: 0x8d1c2c, roughness: 0.5 })
@@ -977,6 +1020,33 @@ function buildStands(scene, quality) {
   if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
   if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
   scene.add(crowd, heads);
+
+  // Separate audience for the far end keeps the other stands as full as before.
+  const farCount = quality === 'low' ? 300 : 440;
+  const farBody = new THREE.InstancedMesh(body, new THREE.MeshBasicMaterial({ color: 0xb8b8b8 }), farCount);
+  const farHeads = new THREE.InstancedMesh(heads.geometry, new THREE.MeshBasicMaterial({ color: 0xb8b8b8 }), farCount);
+  for (let i = 0; i < farCount; i++) {
+    const row = i % far.rows;
+    const col = Math.floor(i / far.rows);
+    // Put half of the audience in the central section seen by the close-up camera.
+    const central = col % 2 === 0;
+    const width = central ? 14.0 : 44;
+    const x = (central ? -0.65 : 0) + (Math.random() - 0.5) * width;
+    const y = 0.84 + row * far.rise;
+    const z = far.zFront - 0.02 + row * far.depth;
+    dummy.rotation.set(0, Math.PI, 0);
+    dummy.position.set(x, y, z);
+    dummy.updateMatrix();
+    farBody.setMatrixAt(i, dummy.matrix);
+    farBody.setColorAt(i, new THREE.Color(shirts[(i + col) % shirts.length]));
+    dummy.position.y = y + 0.32;
+    dummy.updateMatrix();
+    farHeads.setMatrixAt(i, dummy.matrix);
+    farHeads.setColorAt(i, new THREE.Color(skins[(i + row) % skins.length]));
+  }
+  farBody.instanceMatrix.needsUpdate = true;
+  farHeads.instanceMatrix.needsUpdate = true;
+  scene.add(farBody, farHeads);
 }
 
 function buildDugouts(scene) {

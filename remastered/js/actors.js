@@ -21,6 +21,7 @@ function kitFor(role, loadout, keeper) {
       socks: home ? [214, 20, 32] : [20, 62, 162],
       hair: [236, 200, 108],
       skin: [232, 188, 156],
+      fairSkin: true,
       recolorFace: true,
       boots,
       gloves: null,
@@ -56,6 +57,7 @@ function kitMaterial(source, kit, cuts) {
     shader.uniforms.uSkin = { value: skinCol };
     shader.uniforms.uGlove = { value: kit.gloves ? rgb(kit.gloves) : skinCol };
     shader.uniforms.uRecolorFace = { value: kit.recolorFace ? 1 : 0 };
+    shader.uniforms.uFairSkin = { value: kit.fairSkin ? 1 : 0 };
     shader.uniforms.uKnee = { value: cuts.knee };
     shader.uniforms.uHem = { value: cuts.hem };
     shader.uniforms.uWaist = { value: cuts.waist };
@@ -74,7 +76,7 @@ function kitMaterial(source, kit, cuts) {
     const bootLit = [bootCol.r, bootCol.g, bootCol.b].map(v => v.toFixed(4)).join(', ');
     shader.fragmentShader = [
       'uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uSocks; uniform vec3 uBoots; uniform vec3 uHair; uniform vec3 uSkin; uniform vec3 uGlove;',
-      'uniform float uKnee; uniform float uHem; uniform float uWaist; uniform float uAnkle; uniform float uHairY; uniform float uNeck; uniform float uSleeve; uniform float uRecolorFace;',
+      'uniform float uKnee; uniform float uHem; uniform float uWaist; uniform float uAnkle; uniform float uHairY; uniform float uNeck; uniform float uSleeve; uniform float uRecolorFace; uniform float uFairSkin;',
       'varying float vBindX; varying float vBindY; varying float vBindZ;',
       shader.fragmentShader
     ].join('\n').replace('#include <map_fragment>', `#include <map_fragment>
@@ -91,6 +93,7 @@ function kitMaterial(source, kit, cuts) {
       bool longSleevePx = uSleeve > 0.5 && abs(vBindX) > 0.15 && vBindY > 0.98 && vBindY < 1.38;
       bool strapPx = coralPx && vBindY > 1.30 && vBindY < uHairY && abs(vBindX) < 0.16;
       float shade = 0.96;
+      float skinMask = 0.0;
       float skinShade = clamp(0.92 + lum * 0.12, 0.84, 1.04);
       float hairShade = clamp(0.68 + lum * 5.2, 0.62, 1.08);
       if (vBindY < uAnkle) {
@@ -99,31 +102,54 @@ function kitMaterial(source, kit, cuts) {
       } else if (headHairPx || ponytailPx) {
         diffuseColor.rgb = uHair * hairShade;
       } else if (vBindY >= uHairY) {
-        bool faceSkin = uRecolorFace > 0.5 && lum >= 0.045 && lum < 0.42 && srgb.r > srgb.b + 0.04;
+        bool faceSkin = uRecolorFace > 0.5 && lum >= 0.045 && lum < (uFairSkin > 0.5 ? 0.8 : 0.42) && srgb.r > srgb.b + 0.04;
         diffuseColor.rgb = faceSkin ? uSkin * clamp(0.76 + lum * 1.15, 0.74, 1.06) : src;
+        if (faceSkin && uFairSkin > 0.5) {
+          // Keep the original eyebrows, eyes, nose and mouth detail on the lighter skin.
+          float faceDetail = clamp(pow(lum / 0.12, 1.65), 0.18, 1.04);
+          diffuseColor.rgb = uSkin * faceDetail;
+          skinMask = 1.0;
+        }
       } else if (uSleeve > 0.5 && handPx) {
         diffuseColor.rgb = uGlove * skinShade;
       } else if (shortSleevePx || longSleevePx || strapPx) {
         diffuseColor.rgb = uShirt * shade;
       } else if (armPx) {
         diffuseColor.rgb = uSkin * skinShade;
+        skinMask = 1.0;
       } else if (vBindY >= uNeck) {
         bool neckSkin = uRecolorFace > 0.5 && lum >= 0.04 && lum < 0.42 && srgb.r > srgb.b + 0.03;
         diffuseColor.rgb = neckSkin ? uSkin * clamp(0.78 + lum * 1.1, 0.76, 1.05) : src;
+        if (neckSkin && uFairSkin > 0.5) {
+          diffuseColor.rgb = uSkin;
+          skinMask = 1.0;
+        }
       } else if (vBindY >= uWaist - 0.015) {
         diffuseColor.rgb = uShirt * shade;
       } else if (vBindY >= uHem) {
         diffuseColor.rgb = uShorts * shade;
       } else if (vBindY >= uKnee) {
         diffuseColor.rgb = uSkin * skinShade;
+        skinMask = 1.0;
       } else {
-        float pad = (vBindY > uAnkle + 0.05 && vBindY < uKnee - 0.04 && vBindZ > 0.005) ? 0.88 : 1.0;
-        float band = (vBindY > uKnee - 0.045) ? 0.82 : 1.0;
+        float pad = (vBindY > uAnkle + 0.05 && vBindY < uKnee - 0.04 && vBindZ > 0.005) ? 0.96 : 1.0;
+        float band = (vBindY > uKnee - 0.045) ? 0.94 : 1.0;
         diffuseColor.rgb = uSocks * shade * pad * band;
       }
     `);
+    // The stadium lights leave the players' skin dark and desaturated. Keep
+    // Annie's intended linear skin colour, with enough scene lighting for shape.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      if (uFairSkin > 0.5 && skinMask > 0.5) {
+        float lit = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) / max(0.01, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+        float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
+        float keyLight = abs(dot(normalize(normal), normalize(vec3(-0.35, 0.45, 0.82))));
+        float form = 0.48 + 0.12 * facing + 0.28 * keyLight + 0.18 * clamp(lit, 0.0, 1.0);
+        outgoingLight = diffuseColor.rgb * form;
+      }
+      #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'kit16-' + kit.shirt.join(',') + '-' + kit.boots.join(',') + '-' + kit.hair.join(',') + '-' + (kit.recolorFace ? 'rf' : 'orig') + '-' + (kit.gloves ? 'gk' : 'out');
+  mat.customProgramCacheKey = () => 'kit20-' + (kit.fairSkin ? 'fair-' : '') + kit.shirt.join(',') + '-' + kit.boots.join(',') + '-' + kit.hair.join(',') + '-' + (kit.recolorFace ? 'rf' : 'orig') + '-' + (kit.gloves ? 'gk' : 'out');
   return mat;
 }
 
@@ -371,7 +397,19 @@ function poseKick(bones, rest, t) {
   applyEuler(bones.Head, rest, 0.16 * plant * held + 0.04 * contact, 0.02 * contact, 0);
 }
 
-function poseCelebrate(bones, rest, u) {
+function aimBone(root, bone, child, direction) {
+  root.updateMatrixWorld(true);
+  const start = bone.getWorldPosition(new THREE.Vector3());
+  const current = child.getWorldPosition(new THREE.Vector3()).sub(start).normalize();
+  const rootQ = root.getWorldQuaternion(new THREE.Quaternion());
+  const target = direction.clone().normalize().applyQuaternion(rootQ);
+  const worldQ = new THREE.Quaternion().setFromUnitVectors(current, target).multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  bone.quaternion.copy(parentQ.multiply(worldQ));
+  root.updateMatrixWorld(true);
+}
+
+function poseCelebrate(bones, rest, u, root) {
   const rise = smooth01(Math.min(1, u * 2.4));
   const pump = Math.max(0, Math.sin(Math.min(1, u) * Math.PI * 3.0));
   if (bones.Hips && rest.Hips) bones.Hips.position.y = rest.Hips.p.y - 1.4 + 1.6 * pump;
@@ -379,14 +417,19 @@ function poseCelebrate(bones, rest, u) {
   applyEuler(bones.Spine02, rest, -0.08 * rise, 0.03 * rise, 0);
   applyEuler(bones.Spine, rest, -0.04 * rise, 0.02 * rise, 0);
   applyEuler(bones.Head, rest, -0.06 * rise, 0.08 * rise, 0);
-  // Right fist pumps up and out beside the head. Left arm stays bent at the
-  // ribs. The earlier overhead swing put the hand across the eyes.
+  // Lift the right arm out to the side and then straight up, clear of the face.
   applyEuler(bones.LeftShoulder, rest, 0, 0, -0.04);
   applyEuler(bones.RightShoulder, rest, 0, 0, 0.12 * rise);
   applyEuler(bones.LeftArm, rest, 0.22 + 0.16 * rise, 0.08, -0.62);
-  applyEuler(bones.RightArm, rest, 0.10 + (2.42 + 0.12 * pump) * rise, -0.06 * rise, 0.88 * rise);
+  applyEuler(bones.RightArm, rest, 0.10, 0, 0.65);
   applyEuler(bones.LeftForeArm, rest, 0.92, 0, 0);
   applyEuler(bones.RightForeArm, rest, 0.22 + 0.14 * pump * rise, 0, 0);
+  if (root && bones.RightArm && bones.RightForeArm && bones.RightHand) {
+    const angle = mix(-1.15, 1.25 + 0.08 * pump, rise);
+    const lift = (a) => new THREE.Vector3(-Math.cos(a), Math.sin(a), 0.10);
+    aimBone(root, bones.RightArm, bones.RightForeArm, lift(angle));
+    aimBone(root, bones.RightForeArm, bones.RightHand, lift(angle + 0.12 * rise));
+  }
   applyEuler(bones.LeftUpLeg, rest, -0.04, 0.06, 0.06);
   applyEuler(bones.RightUpLeg, rest, 0.02, -0.05, -0.06);
   applyEuler(bones.LeftLeg, rest, 0.14 + 0.05 * pump, 0, 0);
@@ -641,6 +684,31 @@ export async function loadActors(quality) {
   const gltf = await loader.loadAsync('./models/female_athlete.glb');
   const source = gltf.scene;
   source.updateMatrixWorld(true);
+  // Weld shading normals where the knee panels split at texture seams.
+  source.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const g = o.geometry;
+    const pos = g.attributes.position, n = g.attributes.normal;
+    if (!pos || !n || n.isInterleavedBufferAttribute || n.normalized) return;
+    const groups = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y < 0.48 || y > 0.75) continue;
+      const key = Math.round(pos.getX(i) * 10000) + ',' + Math.round(y * 10000) + ',' + Math.round(pos.getZ(i) * 10000);
+      const found = groups.get(key);
+      if (found) found.push(i);
+      else groups.set(key, [i]);
+    }
+    for (const ids of groups.values()) {
+      if (ids.length < 2) continue;
+      const sum = new THREE.Vector3();
+      ids.forEach(i => sum.add(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i))));
+      if (sum.lengthSq() < 0.01) continue;
+      sum.normalize();
+      ids.forEach(i => n.setXYZ(i, sum.x, sum.y, sum.z));
+    }
+    n.needsUpdate = true;
+  });
   const numberMap = numberTexture();
   const native = {};
   gltf.animations.forEach(clip => { native[clip.name] = clip; });
@@ -675,7 +743,7 @@ export async function loadActors(quality) {
     clips.Run = native.run || clips.Idle;
     clips.Ready = bakeClip(root, rest, 'Ready', 1.2, (_, t) => poseReady(bones, rest, role === 'keeper', t));
     clips.Kick = bakeClip(root, rest, 'Kick', 1.0, (u) => poseKick(bones, rest, u));
-    clips.Celebrate = bakeClip(root, rest, 'Celebrate', 0.9, (u) => poseCelebrate(bones, rest, u));
+    clips.Celebrate = bakeClip(root, rest, 'Celebrate', 0.9, (u) => poseCelebrate(bones, rest, u, root));
     clips.Sad = bakeClip(root, rest, 'Sad', 0.5, () => poseSad(bones, rest));
     clips.DiveL = bakeClip(root, rest, 'DiveL', 0.46, (u) => poseDive(bones, rest, u, -1, false));
     clips.DiveR = bakeClip(root, rest, 'DiveR', 0.46, (u) => poseDive(bones, rest, u, 1, false));
